@@ -1,6 +1,8 @@
 import type { AuditResult } from '../../server/audit'
 import type { KeywordReport } from '../../server/keywords'
 import type { PageSpeedResult, Strategy } from '../../server/pagespeed'
+import type { RankResult } from '../../server/rank'
+export type { RankResult, SerpItem, RankSource } from '../../server/rank'
 export type { PageSpeedResult, Strategy, Rating } from '../../server/pagespeed'
 export type { AuditResult, Check, Category, Severity } from '../../server/audit'
 export type { KeywordReport, KeywordIdea, Intent } from '../../server/keywords'
@@ -23,6 +25,10 @@ export const api = {
   pagespeed: (url: string, strategy: Strategy) => {
     if (STATIC) return Promise.reject(new Error('PageSpeed tests run through the Rankora server.'))
     return fetch(`/api/pagespeed?url=${encodeURIComponent(url)}&strategy=${strategy}`).then((r) => handle<PageSpeedResult>(r))
+  },
+  rank: (q: string, domain: string, gl = 'us') => {
+    if (STATIC) return Promise.reject(new Error('Rank checks search the web through the Rankora server, so they don’t run in this preview.'))
+    return fetch(`/api/rank?q=${encodeURIComponent(q)}&domain=${encodeURIComponent(domain)}&gl=${gl}`).then((r) => handle<RankResult>(r))
   },
   async auditHtml(html: string, url: string): Promise<AuditResult> {
     const { analyzeHtml } = await import('../../server/audit')

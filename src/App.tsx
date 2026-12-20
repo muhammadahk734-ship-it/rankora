@@ -12,6 +12,7 @@ const ContentOptimizer = lazy(() => import('./pages/app/ContentOptimizer'))
 const SerpPreview = lazy(() => import('./pages/app/SerpPreview'))
 const Reports = lazy(() => import('./pages/app/Reports'))
 const AuthPage = lazy(() => import('./pages/auth/Auth'))
+const RankTracker = lazy(() => import('./pages/app/RankTracker'))
 const Billing = lazy(() => import('./pages/app/Billing'))
 const Checkout = lazy(() => import('./pages/checkout/Checkout'))
 
@@ -64,6 +65,7 @@ const routes = ([
       { path: 'content', element: page(<ContentOptimizer />) },
       { path: 'serp', element: page(<SerpPreview />) },
       { path: 'reports', element: page(<Reports />) },
+      { path: 'rank', element: page(<RankTracker />) },
       { path: 'billing', element: page(<Billing />) },
     ],
   },

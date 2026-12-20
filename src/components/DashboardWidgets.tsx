@@ -1,8 +1,9 @@
 import { motion } from 'framer-motion'
-import { ArrowDownRight, ArrowUpRight, Bookmark, CheckSquare, FileText, Gauge, ListChecks, Minus, Plus, Search, Sparkles, Trash2, TrendingUp, Wrench } from 'lucide-react'
+import { ArrowDownRight, ArrowUpRight, Bookmark, CheckSquare, FileText, Gauge, ListChecks, Minus, Plus, Search, Sparkles, Target, Trash2, TrendingUp, Wrench } from 'lucide-react'
+import { change, latest, summary } from '../lib/rank'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import type { AuditRecord, DraftRecord, SavedKeyword, TaskRecord } from '../lib/storage'
+import type { AuditRecord, DraftRecord, RankProject, SavedKeyword, TaskRecord } from '../lib/storage'
 import { store } from '../lib/storage'
 import { estVolume, fmtVol, INTENT_ORDER } from '../lib/kw'
 import { UsageBar } from './PlanUI'
@@ -15,14 +16,16 @@ export interface DashData {
   keywords: SavedKeyword[]
   drafts: DraftRecord[]
   tasks: TaskRecord[]
+  rank: RankProject
   rangeLabel: string
   since: number
 }
 
-export type WidgetId = 'stats' | 'trend' | 'tools' | 'health' | 'fixes' | 'audits' | 'keywords' | 'kwmix' | 'tasks' | 'usage'
+export type WidgetId = 'rankings' | 'stats' | 'trend' | 'tools' | 'health' | 'fixes' | 'audits' | 'keywords' | 'kwmix' | 'tasks' | 'usage'
 export type WidgetSize = 1 | 2 | 3
 
 export const WIDGETS: Record<WidgetId, { title: string; desc: string; icon: typeof Gauge; sizes: WidgetSize[]; render: (d: DashData) => ReactNode }> = {
+  rankings: { title: 'Rankings', desc: 'Visibility, page-1 keywords and the biggest movers from Rank Tracker.', icon: Target, sizes: [1, 2], render: (d) => <Rankings d={d} /> },
   stats: { title: 'Key metrics', desc: 'Audits, average score, keywords and drafts with change vs the previous period.', icon: TrendingUp, sizes: [3], render: (d) => <Stats d={d} /> },
   trend: { title: 'Score trend', desc: 'Audit scores over time for the selected range.', icon: TrendingUp, sizes: [2, 3], render: (d) => <Trend d={d} /> },
   tools: { title: 'Quick tools', desc: 'Shortcuts to every tool.', icon: Sparkles, sizes: [1, 2], render: () => <Tools /> },
@@ -36,7 +39,7 @@ export const WIDGETS: Record<WidgetId, { title: string; desc: string; icon: type
 }
 
 export const DEFAULT_LAYOUT: { id: WidgetId; size: WidgetSize }[] = [
-  { id: 'stats', size: 3 }, { id: 'trend', size: 2 }, { id: 'health', size: 1 },
+  { id: 'stats', size: 3 }, { id: 'trend', size: 2 }, { id: 'rankings', size: 1 }, { id: 'health', size: 1 },
   { id: 'fixes', size: 1 }, { id: 'tasks', size: 1 }, { id: 'kwmix', size: 1 },
   { id: 'audits', size: 2 }, { id: 'tools', size: 1 }, { id: 'keywords', size: 3 },
 ]
@@ -241,5 +244,33 @@ function Tasks({ d }: { d: DashData }) {
 }
 
 function Usage() {
-  return <div className="space-y-4"><UsageBar feature="audits" /><UsageBar feature="keywords" /><UsageBar feature="pagespeed" /><Link to="/app/billing" className="block text-sm font-medium text-amethyst">Plan & usage →</Link></div>
+  return <div className="space-y-4"><UsageBar feature="audits" /><UsageBar feature="keywords" /><UsageBar feature="ranks" /><UsageBar feature="pagespeed" /><Link to="/app/billing" className="block text-sm font-medium text-amethyst">Plan & usage →</Link></div>
+}
+
+function Rankings({ d }: { d: DashData }) {
+  const ks = d.rank.keywords
+  if (!d.rank.domain || !ks.some((k) => k.history.length)) return <EmptyNote>Track your positions in <Link to="/app/rank" className="text-amethyst">Rank Tracker →</Link></EmptyNote>
+  const s = summary(ks)
+  const movers = ks.filter((k) => (change(k) ?? 0) !== 0).sort((a, b) => Math.abs(change(b)!) - Math.abs(change(a)!)).slice(0, 4)
+  return (
+    <div>
+      <div className="text-xs text-ash">{d.rank.domain}</div>
+      <div className="mt-2 grid grid-cols-3 gap-2 text-center">
+        {([['Visibility', `${s.visibility}%`], ['Top 10', s.top10], ['Avg. pos', s.avg ?? '—']] as const).map(([l, v]) => (
+          <div key={l} className="rounded-card bg-paper px-2 py-3"><div className="font-display text-[22px] text-iris">{v}</div><div className="text-[11px] text-slate">{l}</div></div>
+        ))}
+      </div>
+      <div className="mt-4 text-xs font-medium uppercase tracking-wide text-slate">Biggest moves</div>
+      <ul className="mt-2 space-y-1.5">
+        {movers.map((k) => { const c = change(k)!; return (
+          <li key={k.keyword} className="flex items-center gap-2 text-sm">
+            <span className="flex-1 truncate text-iris">{k.keyword}</span>
+            <span className="text-xs text-slate">{latest(k)?.pos ? `#${latest(k)!.pos}` : '—'}</span>
+            <span className={`inline-flex w-10 items-center justify-end text-xs font-semibold ${c > 0 ? 'text-good' : 'text-bad'}`}>{c > 0 ? <ArrowUpRight size={12} /> : <ArrowDownRight size={12} />}{Math.abs(c)}</span>
+          </li>
+        ) })}
+        {!movers.length && <li className="text-sm text-ash">No changes since the last check.</li>}
+      </ul>
+    </div>
+  )
 }

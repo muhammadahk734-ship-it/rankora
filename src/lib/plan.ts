@@ -1,7 +1,7 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useAuth, type Billing, type PlanId } from './auth'
 
-export type Feature = 'audits' | 'keywords' | 'pagespeed'
+export type Feature = 'audits' | 'keywords' | 'pagespeed' | 'ranks'
 
 export const TRIAL_DAYS = 3
 const DAY = 86_400_000
@@ -9,17 +9,17 @@ const DAY = 86_400_000
 export const PLANS: Record<PlanId, { name: string; price: number; tagline: string; limits: Record<Feature, number>; ideas: number; features: string[] }> = {
   free: {
     name: 'Starter', price: 0, tagline: 'For trying Rankora on your own site.',
-    limits: { audits: 3, keywords: 5, pagespeed: 0 }, ideas: 50,
-    features: ['3 site audits / day', '5 keyword searches / day', '50 keyword ideas / search', 'Content optimizer & SERP preview'],
+    limits: { audits: 3, keywords: 5, pagespeed: 0, ranks: 10 }, ideas: 50,
+    features: ['3 site audits / day', '5 keyword searches / day', '10 rank checks / day', '50 keyword ideas / search', 'Content optimizer & SERP preview'],
   },
   pro: {
     name: 'Pro', price: 29, tagline: 'For marketers and growing businesses.',
-    limits: { audits: 100, keywords: 200, pagespeed: 50 }, ideas: 250,
-    features: ['100 site audits / day', '200 keyword searches / day', '250 keyword ideas / search', 'Google PageSpeed & Core Web Vitals', 'Exports & audit history', 'Priority support'],
+    limits: { audits: 100, keywords: 200, pagespeed: 50, ranks: 300 }, ideas: 250,
+    features: ['100 site audits / day', '200 keyword searches / day', '300 rank checks / day', '250 keyword ideas / search', 'Google PageSpeed & Core Web Vitals', 'Exports & audit history', 'Priority support'],
   },
   agency: {
     name: 'Agency', price: 89, tagline: 'For teams managing many clients.',
-    limits: { audits: 500, keywords: 1000, pagespeed: 200 }, ideas: 250,
+    limits: { audits: 500, keywords: 1000, pagespeed: 200, ranks: 1500 }, ideas: 250,
     features: ['Everything in Pro', '500 site audits / day', '1,000 keyword searches / day', '200 PageSpeed tests / day', 'Client workspaces', 'White-label reports'],
   },
 }
@@ -28,6 +28,7 @@ export const FEATURES: Record<Feature, { label: string; unit: string }> = {
   audits: { label: 'Site audits', unit: 'audits' },
   keywords: { label: 'Keyword searches', unit: 'searches' },
   pagespeed: { label: 'PageSpeed tests', unit: 'tests' },
+  ranks: { label: 'Rank checks', unit: 'rank checks' },
 }
 
 export const priceFor = (plan: PlanId, billing: Billing) => (billing === 'yearly' ? Math.round(PLANS[plan].price * 0.8) : PLANS[plan].price)
@@ -38,7 +39,7 @@ export const chargeFor = (plan: PlanId, billing: Billing) => (billing === 'yearl
 
 type Usage = { day: string } & Record<Feature, number>
 const today = () => new Date().toLocaleDateString('en-CA')
-const blank = (): Usage => ({ day: today(), audits: 0, keywords: 0, pagespeed: 0 })
+const blank = (): Usage => ({ day: today(), audits: 0, keywords: 0, pagespeed: 0, ranks: 0 })
 const subs = new Set<() => void>()
 const cache = new Map<string, Usage>()
 

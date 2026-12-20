@@ -32,6 +32,7 @@ export default function Dashboard() {
   const keywords = useStore((s) => s.keywords)
   const drafts = useStore((s) => s.drafts)
   const tasks = useStore((s) => s.tasks)
+  const rank = useStore((s) => s.rank)
   const nav = useNavigate()
   const { user } = useAuth()
   const first = user ? displayName(user).split(' ')[0] : ''
@@ -55,9 +56,9 @@ export default function Dashboard() {
     return {
       audits: allAudits.filter((a) => t(a) >= since),
       prevAudits: days ? allAudits.filter((a) => t(a) >= since - days * DAY && t(a) < since) : [],
-      allAudits, keywords, drafts, tasks, since, rangeLabel: r[2],
+      allAudits, keywords, drafts, tasks, rank, since, rangeLabel: r[2],
     }
-  }, [allAudits, keywords, drafts, tasks, range])
+  }, [allAudits, keywords, drafts, tasks, rank, range])
 
   const pickRange = (r: typeof range) => { setRange(r); localStorage.setItem('rankora:dash:range', r) }
   const move = (id: WidgetId, dir: -1 | 1) => {

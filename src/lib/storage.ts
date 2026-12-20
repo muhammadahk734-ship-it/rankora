@@ -4,11 +4,14 @@ import type { AuditResult } from './api'
 export interface AuditRecord { id: string; url: string; host: string; score: number; at: string; result: AuditResult }
 export interface SavedKeyword { keyword: string; interest: number; difficulty: number; intent: string; savedAt: string }
 export interface DraftRecord { id: string; title: string; keyword: string; score: number; words: number; at: string }
+export interface RankPoint { at: string; pos: number | null; url: string | null; source: string; depth: number }
+export interface TrackedKeyword { keyword: string; addedAt: string; history: RankPoint[] }
+export interface RankProject { domain: string; gl: string; keywords: TrackedKeyword[] }
 export interface TaskRecord { id: string; text: string; done: boolean; source?: string; at: string }
 
-interface State { audits: AuditRecord[]; keywords: SavedKeyword[]; drafts: DraftRecord[]; tasks: TaskRecord[] }
+interface State { audits: AuditRecord[]; keywords: SavedKeyword[]; drafts: DraftRecord[]; tasks: TaskRecord[]; rank: RankProject }
 const BASE = 'rankora:v1'
-const empty: State = { audits: [], keywords: [], drafts: [], tasks: [] }
+const empty: State = { audits: [], keywords: [], drafts: [], tasks: [], rank: { domain: '', gl: 'us', keywords: [] } }
 /** Guests keep the original key; each signed-in account gets its own. */
 let KEY = BASE
 
@@ -53,6 +56,17 @@ export const store = {
   },
   toggleTask(id: string) { set({ tasks: state.tasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t)) }) },
   removeTask(id: string) { set({ tasks: state.tasks.filter((t) => t.id !== id) }) },
+  setRankProject(domain: string, gl: string) { set({ rank: { ...state.rank, domain, gl } }) },
+  trackKeywords(list: string[]) {
+    const have = new Set(state.rank.keywords.map((k) => k.keyword))
+    const add = [...new Set(list.map((k) => k.trim().toLowerCase().replace(/\s+/g, ' ')).filter((k) => k && !have.has(k)))].slice(0, 200)
+    set({ rank: { ...state.rank, keywords: [...state.rank.keywords, ...add.map((keyword) => ({ keyword, addedAt: new Date().toISOString(), history: [] }))] } })
+    return add.length
+  },
+  untrackKeyword(keyword: string) { set({ rank: { ...state.rank, keywords: state.rank.keywords.filter((k) => k.keyword !== keyword) } }) },
+  addRankPoint(keyword: string, p: RankPoint) {
+    set({ rank: { ...state.rank, keywords: state.rank.keywords.map((k) => (k.keyword === keyword ? { ...k, history: [...k.history, p].slice(-90) } : k)) } })
+  },
   clearAll() { set(empty) },
 }
 

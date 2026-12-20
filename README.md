@@ -66,6 +66,12 @@ Free services sleep after about 15 minutes without visitors; the next visit wake
 
 Other hosts: the included `Dockerfile` runs on Railway, Fly.io, Koyeb or any VPS (`docker build -t rankora . && docker run -p 8787:8787 rankora`).
 
+## Rank Tracker
+Track where your domain ranks for a list of keywords and keep a history: visibility score, average position, top 3 / top 10, movement, position distribution, a visibility trend and per-keyword position charts with the top 10 results.
+- **Google results (recommended):** create a free key at serper.dev (2,500 searches, no card) and add `SERPER_API_KEY` in Vercel → Settings → Environment Variables, then redeploy.
+- **Without a key:** positions come from DuckDuckGo’s results (no key needed). They differ from Google’s and the free source can rate-limit, so treat them as approximate.
+- Each check uses one of the plan’s daily rank checks (Starter 10, Pro 300, Agency 1,500). History is saved per account in the browser.
+
 ## Plans, free trial & checkout
 - Every new account gets **3 days of full Pro** (no card). After that it moves to **Starter** (3 audits, 5 keyword searches a day, 50 ideas per search, no PageSpeed) unless it upgrades.
 - **Plan & usage** (`/app/billing`) shows the trial countdown, today’s usage bars (reset at midnight), plans and billing history.
