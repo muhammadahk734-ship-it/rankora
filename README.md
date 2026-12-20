@@ -1,3 +1,14 @@
+---
+title: Rankora
+emoji: 📈
+colorFrom: purple
+colorTo: indigo
+sdk: docker
+app_port: 8787
+pinned: false
+short_description: SEO analyzer, keyword research and content optimizer
+---
+
 # Rankora — SEO Analyzer, Keyword Research & Content Optimizer
 
 A full-stack SEO workspace: a premium marketing site with a 3D hero, plus a working app.
@@ -19,6 +30,17 @@ npm install
 npm run dev        # web on :5173, API on :8787 (proxied at /api)
 npm run build && npm start   # production: one server on $PORT (default 8787)
 ```
+
+## Deploy free on Hugging Face Spaces (no credit card)
+1. Create a free account at huggingface.co → **New Space** → name it `rankora`, SDK **Docker**, template **Blank**, hardware **CPU basic (free)**.
+2. Hugging Face → Settings → **Access Tokens** → create a token with **Write** access.
+3. In this GitHub repo → Settings → **Secrets and variables → Actions**:
+   - **Secrets** tab → New secret `HF_TOKEN` = your token.
+   - **Variables** tab → New variable `HF_SPACE` = `your-hf-username/rankora`.
+4. GitHub → **Actions** → *Deploy to Hugging Face* → **Run workflow**. Every later push to `main` redeploys automatically.
+5. Optional: in the Space → Settings → **Variables and secrets** → New secret `PAGESPEED_API_KEY`.
+
+Your app runs at `https://your-hf-username-rankora.hf.space`. Free Spaces sleep after about 48 hours without visitors and wake on the next visit.
 
 ## Deploy free on Render
 1. Push this folder to a GitHub repository.
