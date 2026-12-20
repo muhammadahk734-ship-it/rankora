@@ -3,6 +3,7 @@ import { ArrowRight, Menu, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Logo } from './Logo'
+import { AUTH_ENABLED, displayName, useAuth } from '../lib/auth'
 
 const NAV = [
   { href: '#features', label: 'Features' },
@@ -13,6 +14,9 @@ const NAV = [
 ]
 
 export function Navbar() {
+  const { user } = useAuth()
+  const loginTo = AUTH_ENABLED ? '/login' : '/app'
+  const signupTo = AUTH_ENABLED ? '/signup' : '/app'
   const [open, setOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   useEffect(() => {
@@ -30,8 +34,15 @@ export function Navbar() {
           ))}
         </ul>
         <div className="hidden items-center gap-2 lg:flex">
-          <Link to="/app" className="rounded-pill px-4 py-2 text-sm font-medium text-plum hover:bg-mistv">Log in</Link>
-          <Link to="/app" className="btn btn-primary btn-sm">Start free <ArrowRight size={15} /></Link>
+          {user ? (
+            <Link to="/app" className="btn btn-primary btn-sm">
+              <span className="grid size-6 place-items-center rounded-full bg-white/20 text-[11px] font-bold">{displayName(user)[0]?.toUpperCase()}</span>
+              Open workspace <ArrowRight size={15} />
+            </Link>
+          ) : (<>
+            <Link to={loginTo} className="rounded-pill px-4 py-2 text-sm font-medium text-plum hover:bg-mistv">Log in</Link>
+            <Link to={signupTo} className="btn btn-primary btn-sm">Start free <ArrowRight size={15} /></Link>
+          </>)}
         </div>
         <button className="grid size-10 place-items-center rounded-card text-iris lg:hidden" onClick={() => setOpen((o) => !o)} aria-label="Toggle menu" aria-expanded={open}>
           {open ? <X size={20} /> : <Menu size={20} />}
@@ -44,7 +55,10 @@ export function Navbar() {
             {NAV.map((n) => (
               <a key={n.href} href={n.href} onClick={() => setOpen(false)} className="rounded-card px-3 py-3 text-sm font-medium text-plum hover:bg-mistv">{n.label}</a>
             ))}
-            <Link to="/app" className="btn btn-primary btn-sm mt-2">Start free</Link>
+            {user ? <Link to="/app" className="btn btn-primary btn-sm mt-2">Open workspace</Link> : (<>
+              <Link to={loginTo} className="btn btn-ghost btn-sm mt-2">Log in</Link>
+              <Link to={signupTo} className="btn btn-primary btn-sm">Start free</Link>
+            </>)}
           </motion.div>
         )}
       </AnimatePresence>

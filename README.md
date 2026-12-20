@@ -19,6 +19,7 @@ A full-stack SEO workspace: a premium marketing site with a 3D hero, plus a work
 - **Keyword Research** (`/app/keywords`) — expands a seed via live autocomplete (Google → DuckDuckGo fallback → offline pattern expansion), classifies intent, estimates interest/difficulty/opportunity, clusters topics, extracts questions, saves keywords, exports CSV.
 - **Content Optimizer** (`/app/content`) — live scoring of drafts: Flesch readability, keyword placement and density, sentence length, passive voice, transitions, subheading cadence. Autosaves.
 - **SERP Preview** (`/app/serp`) — pixel-width title/description checks, desktop/mobile Google preview, social card preview, ready-to-copy meta/OG/Twitter tags.
+- **Accounts** — sign up, log in, email confirmation, forgot/reset password and optional Google sign-in (Supabase Auth); the app is protected when accounts are on.
 - **Overview & Reports** — score trend chart, audit history with category breakdowns, saved keywords and drafts (stored in localStorage).
 
 ## Project structure
@@ -64,6 +65,17 @@ Your app runs at `https://your-hf-username-rankora.hf.space`. Free Spaces sleep 
 Free services sleep after about 15 minutes without visitors; the next visit wakes them in under a minute. Open the link once before showing it.
 
 Other hosts: the included `Dockerfile` runs on Railway, Fly.io, Koyeb or any VPS (`docker build -t rankora . && docker run -p 8787:8787 rankora`).
+
+## Accounts: login & signup (free, Supabase)
+Rankora uses Supabase Auth for sign-up, log-in, email confirmation and password reset. Without keys the app runs in guest mode (no login).
+
+1. Create a free project at supabase.com (no credit card).
+2. **Project Settings → API**: copy the **Project URL** and the **anon / publishable key**.
+3. **Authentication → URL Configuration**: set **Site URL** to your live address (e.g. `https://rankora-weld.vercel.app`) and add `https://rankora-weld.vercel.app/**` and `http://localhost:5173/**` to **Redirect URLs**.
+4. In Vercel → Project → Settings → **Environment Variables** add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`, then **Redeploy** (these are read at build time). Locally, put them in `.env`.
+5. Optional Google button: enable Google under **Authentication → Providers**, then add `VITE_SUPABASE_GOOGLE=1` and redeploy.
+
+When accounts are on, `/app` requires sign-in, and each account's audits, keywords and drafts are kept separately in the browser. Supabase's built-in email sender is rate-limited; for many users, connect your own SMTP under Authentication → Emails.
 
 ## PageSpeed API key (free)
 1. Open Google Cloud Console → create a project → APIs & Services → Library → enable **PageSpeed Insights API**.

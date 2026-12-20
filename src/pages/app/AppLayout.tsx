@@ -1,7 +1,8 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { BarChart3, FileText, Gauge, HelpCircle, LayoutGrid, Menu, Search, Sparkles, X } from 'lucide-react'
+import { BarChart3, ChevronDown, FileText, Gauge, HelpCircle, LayoutGrid, LogIn, LogOut, Menu, Search, Sparkles, X } from 'lucide-react'
+import { AUTH_ENABLED, displayName, useAuth } from '../../lib/auth'
 import { useEffect, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Logo } from '../../components/Logo'
 
 const NAV = [
@@ -71,7 +72,7 @@ export default function AppLayout() {
           </div>
           <div className="ml-auto flex items-center gap-3">
             <span className="pill pill-accent hidden sm:inline-flex">Starter plan</span>
-            <div className="grid size-9 place-items-center rounded-full bg-gradient-to-br from-lavender to-violet text-sm font-bold text-white">R</div>
+            <UserMenu />
           </div>
         </header>
         <main className="mx-auto max-w-[1240px] px-4 py-8 md:px-8">
@@ -80,6 +81,47 @@ export default function AppLayout() {
           </motion.div>
         </main>
       </div>
+    </div>
+  )
+}
+
+function UserMenu() {
+  const { user, signOut } = useAuth()
+  const nav = useNavigate()
+  const [open, setOpen] = useState(false)
+  useEffect(() => {
+    if (!open) return
+    const close = (e: MouseEvent) => { if (!(e.target as HTMLElement).closest('[data-usermenu]')) setOpen(false) }
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    document.addEventListener('mousedown', close); document.addEventListener('keydown', esc)
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc) }
+  }, [open])
+  const name = user ? displayName(user) : 'Guest'
+  return (
+    <div className="relative" data-usermenu>
+      <button onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="menu" className="flex items-center gap-2 rounded-pill p-1 pr-2 transition hover:bg-paper">
+        <span className="grid size-8 place-items-center rounded-full bg-gradient-to-br from-lavender to-violet text-sm font-bold text-white">{name[0]?.toUpperCase()}</span>
+        <span className="hidden max-w-[140px] truncate text-sm font-medium text-iris md:inline">{name}</span>
+        <ChevronDown size={14} className={`text-ash transition ${open ? 'rotate-180' : ''}`} />
+      </button>
+      <AnimatePresence>
+        {open && (
+          <motion.div role="menu" initial={{ opacity: 0, y: -6, scale: 0.97 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -6, scale: 0.97 }} transition={{ duration: 0.15 }}
+            className="card absolute right-0 top-12 w-64 origin-top-right p-2">
+            <div className="border-b border-mist px-3 pb-3 pt-2">
+              <div className="truncate text-sm font-bold text-iris">{name}</div>
+              <div className="truncate text-xs text-ash">{user?.email || (AUTH_ENABLED ? 'Not signed in' : 'Data saved in this browser')}</div>
+            </div>
+            <Link to="/" role="menuitem" onClick={() => setOpen(false)} className="mt-1 flex items-center gap-2.5 rounded-card px-3 py-2 text-sm text-plum hover:bg-paper"><LayoutGrid size={15} />Back to website</Link>
+            {AUTH_ENABLED && user && (
+              <button role="menuitem" onClick={async () => { await signOut(); nav('/login', { replace: true }) }} className="flex w-full items-center gap-2.5 rounded-card px-3 py-2 text-left text-sm text-bad hover:bg-[#fdf1f3]"><LogOut size={15} />Sign out</button>
+            )}
+            {AUTH_ENABLED && !user && (
+              <Link to="/login" role="menuitem" className="flex items-center gap-2.5 rounded-card px-3 py-2 text-sm text-amethyst hover:bg-mistv"><LogIn size={15} />Log in</Link>
+            )}
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   )
 }

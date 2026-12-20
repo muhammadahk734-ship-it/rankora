@@ -6,12 +6,15 @@ export interface SavedKeyword { keyword: string; interest: number; difficulty: n
 export interface DraftRecord { id: string; title: string; keyword: string; score: number; words: number; at: string }
 
 interface State { audits: AuditRecord[]; keywords: SavedKeyword[]; drafts: DraftRecord[] }
-const KEY = 'rankora:v1'
+const BASE = 'rankora:v1'
 const empty: State = { audits: [], keywords: [], drafts: [] }
+/** Guests keep the original key; each signed-in account gets its own. */
+let KEY = BASE
 
-let state: State = (() => {
+function load(): State {
   try { return { ...empty, ...JSON.parse(localStorage.getItem(KEY) || '{}') } } catch { return empty }
-})()
+}
+let state: State = load()
 const subs = new Set<() => void>()
 function set(next: Partial<State>) {
   state = { ...state, ...next }
@@ -20,6 +23,14 @@ function set(next: Partial<State>) {
 }
 
 export const store = {
+  /** Switch saved data to a signed-in user's space (null = guest). */
+  setUser(id: string | null) {
+    const next = id ? `${BASE}:u:${id}` : BASE
+    if (next === KEY) return
+    KEY = next
+    state = load()
+    subs.forEach((f) => f())
+  },
   addAudit(result: AuditResult) {
     const host = new URL(result.finalUrl).hostname
     const rec: AuditRecord = { id: crypto.randomUUID(), url: result.finalUrl, host, score: result.score, at: result.fetchedAt, result }

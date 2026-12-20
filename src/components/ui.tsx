@@ -2,6 +2,7 @@ import { motion } from 'framer-motion'
 import { AlertTriangle, CheckCircle2, Info, XCircle } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { Severity } from '../lib/api'
+import { CountUp } from './motion'
 
 export const scoreColor = (s: number) => (s >= 80 ? '#1f9d6b' : s >= 50 ? '#c98a0b' : '#d1435b')
 export const scoreLabel = (s: number) => (s >= 90 ? 'Excellent' : s >= 80 ? 'Good' : s >= 50 ? 'Needs work' : 'Poor')
@@ -28,7 +29,7 @@ export function ScoreRing({ score, size = 140, stroke = 12, label, sub }: { scor
       </svg>
       <div className="absolute inset-0 grid place-items-center text-center">
         <div>
-          <div className="font-display text-iris" style={{ fontSize: size * 0.3 }}>{score}</div>
+          <div className="font-display text-iris" style={{ fontSize: size * 0.3 }}><CountUp key={score} to={score} duration={1.2} /></div>
           {label !== undefined ? <div className="text-xs font-medium" style={{ color }}>{label}</div> : <div className="text-xs font-medium" style={{ color }}>{scoreLabel(score)}</div>}
           {sub && <div className="text-[11px] text-ash">{sub}</div>}
         </div>
@@ -83,14 +84,14 @@ export function difficultyLabel(d: number) { return d < 30 ? 'Easy' : d < 55 ? '
 
 export function StatCard({ icon, label, value, hint }: { icon: ReactNode; label: string; value: ReactNode; hint?: ReactNode }) {
   return (
-    <div className="card-line p-5">
+    <motion.div className="card-line p-5" initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} whileHover={{ y: -3 }} transition={{ duration: 0.4 }}>
       <div className="flex items-center justify-between">
         <span className="text-xs font-medium uppercase tracking-wide text-slate">{label}</span>
         <span className="grid size-8 place-items-center rounded-card bg-mistv text-amethyst">{icon}</span>
       </div>
-      <div className="mt-3 font-display text-[30px] text-iris">{value}</div>
+      <div className="mt-3 font-display text-[30px] text-iris">{typeof value === 'number' ? <CountUp to={value} /> : value}</div>
       {hint && <div className="mt-1.5 text-xs text-ash">{hint}</div>}
-    </div>
+    </motion.div>
   )
 }
 

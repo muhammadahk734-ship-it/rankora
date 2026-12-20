@@ -2,6 +2,7 @@ import { ArrowRight, Bookmark, FileText, Gauge, Globe2, Search, Sparkles, Trendi
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useStore } from '../../lib/storage'
+import { displayName, useAuth } from '../../lib/auth'
 import { StatCard, difficultyColor, scoreColor } from '../../components/ui'
 
 function TrendChart({ points }: { points: { score: number; label: string }[] }) {
@@ -38,6 +39,8 @@ export default function Dashboard() {
   const keywords = useStore((s) => s.keywords)
   const drafts = useStore((s) => s.drafts)
   const nav = useNavigate()
+  const { user } = useAuth()
+  const first = user ? displayName(user).split(' ')[0] : ''
   const [url, setUrl] = useState('')
   const avg = audits.length ? Math.round(audits.reduce((a, b) => a + b.score, 0) / audits.length) : 0
   const trend = [...audits].reverse().slice(-12).map((a) => ({ score: a.score, label: a.host }))
@@ -52,7 +55,7 @@ export default function Dashboard() {
         <div className="relative grid gap-6 lg:grid-cols-[1fr_auto] lg:items-end">
           <div>
             <span className="pill bg-white text-amethyst shadow-[var(--shadow-soft)]"><Sparkles size={13} />Your SEO workspace</span>
-            <h1 className="mt-4 text-[32px] md:text-[42px]">{greet}. Let's grow your traffic.</h1>
+            <h1 className="mt-4 text-[32px] md:text-[42px]">{greet}{first ? `, ${first}` : ''}. Let's grow your traffic.</h1>
             <p className="mt-3 max-w-lg text-[15px] text-slate">Audit a page, research keywords or optimize a draft — everything you save shows up here.</p>
           </div>
           <form onSubmit={go} className="flex w-full gap-2 rounded-card bg-white p-2 shadow-[var(--shadow-float)] ring-1 ring-mist lg:w-[420px]">

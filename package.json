@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Rankora \u2014 SEO analyzer, content optimizer and keyword research suite",
+  "description": "Rankora — SEO analyzer, content optimizer and keyword research suite",
   "scripts": {
     "dev": "concurrently -k -n api,web -c magenta,cyan \"npm:dev:api\" \"npm:dev:web\"",
     "dev:api": "tsx watch server/index.ts",
@@ -16,6 +16,7 @@
     "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
     "@react-three/drei": "^10.7.9",
     "@react-three/fiber": "^9.8.2",
+    "@supabase/supabase-js": "^2.120.1",
     "cheerio": "^1.2.0",
     "express": "^5.3.0",
     "framer-motion": "^15.0.3",

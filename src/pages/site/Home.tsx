@@ -8,6 +8,9 @@ import { Link, useNavigate } from 'react-router-dom'
 import { DashboardMock } from '../../components/DashboardMock'
 import { Footer, Navbar } from '../../components/SiteChrome'
 import { Meter, Reveal, ScoreRing, SectionHeading, SeverityIcon } from '../../components/ui'
+import { CountUp, Magnetic, ScrollProgress, Spotlight, WordReveal, useNearView } from '../../components/motion'
+
+const RankCity3D = lazy(() => import('../../components/RankCity3D'))
 
 const Orb3D = lazy(() => import('../../components/Orb3D'))
 
@@ -46,7 +49,7 @@ function UrlForm({ big }: { big?: boolean }) {
         <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="Enter your website URL" aria-label="Website URL"
           className="w-full bg-transparent py-3 text-[15px] text-iris outline-none placeholder:text-ash" />
       </label>
-      <button className="btn btn-primary !py-3">Analyze free <ArrowRight size={16} /></button>
+      <Magnetic strength={0.18}><button className="btn btn-primary w-full !py-3">Analyze free <ArrowRight size={16} /></button></Magnetic>
     </form>
   )
 }
@@ -56,6 +59,7 @@ function UrlForm({ big }: { big?: boolean }) {
 function Hero() {
   return (
     <section className="wash relative overflow-hidden pt-32 pb-10 md:pt-40">
+      <Spotlight size={640} />
       <div className="grid-dots pointer-events-none absolute inset-0 [mask-image:radial-gradient(60%_60%_at_50%_30%,black,transparent)]" />
       <div className="pointer-events-none absolute -left-40 top-24 h-[420px] w-[620px] rotate-[-12deg] opacity-60 blur-3xl" style={{ background: 'linear-gradient(90deg,#b99aff,#7d43ff 10%,transparent)' }} />
       <div className="container-page relative grid items-center gap-10 lg:grid-cols-[1.05fr_1fr]">
@@ -63,10 +67,9 @@ function Hero() {
           <motion.span initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="pill bg-white text-amethyst shadow-[var(--shadow-soft)]">
             <Sparkles size={13} /> New · Content Optimizer with live scoring
           </motion.span>
-          <motion.h1 initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08, duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
-            className="mt-6 text-[44px] sm:text-[56px] lg:text-[64px]">
-            Rank higher with<br /> <span className="text-beam">clarity</span>, not guesswork.
-          </motion.h1>
+          <h1 className="mt-6 text-[44px] sm:text-[56px] lg:text-[64px]">
+            <WordReveal text="Rank higher with clarity, not guesswork." delay={0.05} wordClass={(w) => (w.startsWith('clarity') ? 'text-beam' : '')} />
+          </h1>
           <motion.p initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.16, duration: 0.8 }} className="mt-6 max-w-lg text-[18px] text-slate">
             Rankora audits any page in seconds, uncovers the keywords worth winning, and scores your content before you hit publish — one calm workspace for your whole SEO workflow.
           </motion.p>
@@ -133,7 +136,7 @@ function Audience() {
     <section className="border-y border-mist bg-white py-10">
       <p className="text-center text-xs font-medium uppercase tracking-[0.18em] text-ash">Built for teams who live in search</p>
       <div className="relative mt-6 overflow-hidden [mask-image:linear-gradient(90deg,transparent,black_12%,black_88%,transparent)]">
-        <div className="animate-marquee flex w-max gap-14">
+        <div className="animate-marquee flex w-max gap-14 hover:[animation-play-state:paused]">
           {row.map(([I, l], i) => (
             <div key={i} className="flex items-center gap-2.5 text-charcoal/80"><I size={22} strokeWidth={1.6} /><span className="font-display text-lg font-semibold">{l}</span></div>
           ))}
@@ -161,7 +164,8 @@ function Features() {
           {FEATURES.map((f, i) => (
             <Reveal key={f.t} delay={i * 0.05}>
               <TiltCard className="h-full">
-                <Link to={f.to} className="card group flex h-full flex-col p-6 transition-shadow hover:shadow-[var(--shadow-violet)]">
+                <Link to={f.to} className="card group relative flex h-full flex-col overflow-hidden p-6 transition-shadow hover:shadow-[var(--shadow-violet)]">
+                  <Spotlight size={320} color="rgba(125,67,255,0.12)" />
                   <div className="grid size-11 place-items-center rounded-card bg-mistv text-amethyst transition group-hover:bg-iris group-hover:text-white [transform:translateZ(30px)]"><f.i size={20} /></div>
                   <h3 className="mt-5 text-[22px] [transform:translateZ(20px)]">{f.t}</h3>
                   <p className="mt-3 flex-1 text-[15px] text-slate">{f.d}</p>
@@ -264,6 +268,43 @@ function Tools() {
   )
 }
 
+function RankCity() {
+  const { ref, near, visible } = useNearView<HTMLDivElement>()
+  const stats = [
+    { n: 27, s: '', l: 'checks per audit' },
+    { n: 250, s: '+', l: 'keyword ideas per search' },
+    { n: 4, s: '', l: 'Google Lighthouse scores' },
+  ]
+  return (
+    <section className="relative overflow-hidden bg-iris py-24 text-white">
+      <div className="pointer-events-none absolute inset-0 opacity-80" style={{ background: 'radial-gradient(50% 60% at 25% 40%, #4b1f96 0%, transparent 70%), radial-gradient(40% 50% at 90% 10%, #6b2a86 0%, transparent 70%)' }} />
+      <div className="grid-dots pointer-events-none absolute inset-0 opacity-20 [filter:invert(1)]" />
+      <div className="container-page relative grid items-center gap-10 lg:grid-cols-[1.15fr_1fr]">
+        <div ref={ref} className="relative aspect-[4/3] w-full overflow-hidden rounded-large bg-gradient-to-b from-[#f7f3ff] to-[#e6dcff] shadow-[var(--shadow-glow)]">
+          {near && <Suspense fallback={null}><RankCity3D active={visible} /></Suspense>}
+          <div className="absolute left-4 top-4 flex items-center gap-2 rounded-pill bg-white/90 px-3 py-1.5 text-xs font-medium text-iris shadow-[var(--shadow-soft)] backdrop-blur">
+            <span className="size-2 animate-pulse rounded-full bg-good" />Scanning 40 keywords
+          </div>
+        </div>
+        <Reveal>
+          <span className="pill bg-white/10 text-lavender">See it in 3D</span>
+          <h2 className="mt-5 text-[34px] !text-white md:text-[48px]">Watch your rankings take shape.</h2>
+          <p className="mt-5 max-w-md text-[17px] text-white/70">Every bar is a keyword, and its height is its opportunity. Rankora’s lens scans your topic and lights up where you can win.</p>
+          <div className="mt-9 grid grid-cols-3 gap-4">
+            {stats.map((x) => (
+              <div key={x.l} className="rounded-card bg-white/[0.07] p-4 ring-1 ring-white/10">
+                <div className="font-display text-[34px] text-white"><CountUp to={x.n} suffix={x.s} /></div>
+                <div className="mt-1 text-xs text-white/60">{x.l}</div>
+              </div>
+            ))}
+          </div>
+          <Magnetic className="mt-9"><Link to="/app/keywords" className="btn bg-white text-iris hover:bg-mistv">Try keyword research <ArrowRight size={16} /></Link></Magnetic>
+        </Reveal>
+      </div>
+    </section>
+  )
+}
+
 function How() {
   const steps = [
     { i: Globe2, t: 'Enter a URL or seed keyword', d: 'Start with a page you want to improve or a topic you want to own.' },
@@ -275,7 +316,7 @@ function How() {
       <div className="container-page">
         <Reveal><SectionHeading tag="How it works" title="From URL to action plan in three steps." /></Reveal>
         <div className="relative mt-14 grid gap-5 md:grid-cols-3">
-          <div className="pointer-events-none absolute left-[16%] right-[16%] top-11 hidden h-px bg-gradient-to-r from-transparent via-lavender to-transparent md:block" />
+          <motion.div initial={{ scaleX: 0 }} whileInView={{ scaleX: 1 }} viewport={{ once: true, margin: '-120px' }} transition={{ duration: 1.4, ease: [0.22, 1, 0.36, 1] }} className="pointer-events-none absolute left-[16%] right-[16%] top-11 hidden h-px origin-left bg-gradient-to-r from-transparent via-lavender to-transparent md:block" />
           {steps.map((s, i) => (
             <Reveal key={s.t} delay={i * 0.1}>
               <div className="card relative h-full p-7 text-center">
@@ -396,12 +437,14 @@ function CTA() {
 export default function Home() {
   return (
     <>
+      <ScrollProgress />
       <Navbar />
       <main>
         <Hero />
         <ProductShot />
         <Audience />
         <Features />
+        <RankCity />
         <Tools />
         <How />
         <Pricing />
