@@ -1,6 +1,9 @@
-import { ArrowDownUp, ArrowRight, Bookmark, BookmarkCheck, Copy, Download, HelpCircle, Layers, Search } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { ArrowDownUp, ArrowRight, BarChart3, Bookmark, BookmarkCheck, Box, Copy, Download, HelpCircle, Layers, Search, Sparkles, Table2 } from 'lucide-react'
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { ChartCard, DifficultyChart, IntentChart, KdGauge, OpportunityMap } from '../../components/KeywordCharts'
+import { useNearView } from '../../components/motion'
+import { estVolume, fmtVol, quickWins } from '../../lib/kw'
 import { STATIC, api, type Intent, type KeywordIdea, type KeywordReport } from '../../lib/api'
 import { store, useStore } from '../../lib/storage'
 import { Empty, Meter, StatCard, difficultyColor, difficultyLabel } from '../../components/ui'
@@ -8,7 +11,8 @@ import { PageHeader } from './AppLayout'
 import { LimitNotice } from '../../components/PlanUI'
 import { usePlan } from '../../lib/plan'
 
-type SortKey = 'opportunity' | 'interest' | 'difficulty' | 'keyword' | 'words'
+type SortKey = 'opportunity' | 'interest' | 'difficulty' | 'keyword' | 'words' | 'volume'
+const Keyword3D = lazy(() => import('../../components/Keyword3D'))
 const INTENTS: (Intent | 'All')[] = ['All', 'Informational', 'Commercial', 'Transactional', 'Navigational']
 const intentCls: Record<Intent, string> = {
   Informational: 'bg-mistv text-amethyst', Commercial: 'bg-[#f3e8ff] text-[#7a2fc2]',
@@ -17,8 +21,8 @@ const intentCls: Record<Intent, string> = {
 const COUNTRIES = [['us', 'United States'], ['gb', 'United Kingdom'], ['ca', 'Canada'], ['au', 'Australia'], ['in', 'India'], ['de', 'Germany'], ['fr', 'France'], ['es', 'Spain'], ['ae', 'UAE'], ['pk', 'Pakistan']]
 
 function toCSV(rows: KeywordIdea[]) {
-  const head = 'keyword,intent,words,interest,difficulty,opportunity'
-  return [head, ...rows.map((r) => `"${r.keyword.replace(/"/g, '""')}",${r.intent},${r.words},${r.interest},${r.difficulty},${r.opportunity}`)].join('\n')
+  const head = 'keyword,intent,words,est_monthly_volume,interest,difficulty,opportunity'
+  return [head, ...rows.map((r) => `"${r.keyword.replace(/"/g, '""')}",${r.intent},${r.words},${estVolume(r)},${r.interest},${r.difficulty},${r.opportunity}`)].join('\n')
 }
 
 export default function KeywordResearch() {
@@ -33,6 +37,7 @@ export default function KeywordResearch() {
   const [maxKd, setMaxKd] = useState(100)
   const [sort, setSort] = useState<{ k: SortKey; dir: 1 | -1 }>({ k: 'opportunity', dir: -1 })
   const [copied, setCopied] = useState(false)
+  const [view, setView] = useState<'charts' | 'table'>('charts')
   const saved = useStore((s) => s.keywords)
   const plan = usePlan()
   const [limited, setLimited] = useState(false)
@@ -59,7 +64,7 @@ export default function KeywordResearch() {
     return data.ideas
       .filter((i) => (intent === 'All' || i.intent === intent) && i.difficulty <= maxKd && (!f || i.keyword.includes(f)))
       .sort((a, b) => {
-        const va = a[sort.k], vb = b[sort.k]
+        const va = sort.k === 'volume' ? estVolume(a) : a[sort.k], vb = sort.k === 'volume' ? estVolume(b) : b[sort.k]
         return (typeof va === 'string' ? (va as string).localeCompare(vb as string) : (va as number) - (vb as number)) * sort.dir
       })
   }, [data, intent, filter, maxKd, sort])
@@ -71,6 +76,8 @@ export default function KeywordResearch() {
       total: ideas.length,
       avgKd: Math.round(ideas.reduce((a, i) => a + i.difficulty, 0) / ideas.length),
       easy: ideas.filter((i) => i.difficulty < 30).length,
+      volume: ideas.reduce((a, i) => a + estVolume(i), 0),
+      wins: ideas.filter(quickWins(ideas).isWin).length,
       questions: data.questions.length,
     }
   }, [data])
@@ -133,10 +140,40 @@ export default function KeywordResearch() {
           )}
           <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
             <StatCard icon={<Layers size={16} />} label="Ideas found" value={stats.total} hint={`Source: ${data.source}`} />
+            <StatCard icon={<BarChart3 size={16} />} label="Est. searches / mo" value={fmtVol(stats.volume)} hint="All ideas combined" />
             <StatCard icon={<ArrowDownUp size={16} />} label="Avg. difficulty" value={stats.avgKd} hint={difficultyLabel(stats.avgKd)} />
-            <StatCard icon={<BookmarkCheck size={16} />} label="Easy wins" value={stats.easy} hint="Difficulty under 30" />
-            <StatCard icon={<HelpCircle size={16} />} label="Questions" value={stats.questions} hint="Great for FAQ & blog content" />
+            <StatCard icon={<Sparkles size={16} />} label="Quick wins" value={stats.wins} hint="Low KD, above-median volume" />
           </div>
+
+          <div className="flex items-center justify-between">
+            <div className="inline-flex rounded-pill bg-white p-1 ring-1 ring-mist">
+              {([['charts', 'Charts', BarChart3], ['table', 'Table only', Table2]] as const).map(([v, l, I]) => (
+                <button key={v} onClick={() => setView(v)} className={`flex items-center gap-1.5 rounded-pill px-4 py-1.5 text-sm font-medium transition ${view === v ? 'bg-iris text-white' : 'text-plum hover:bg-mistv'}`}><I size={14} />{l}</button>
+              ))}
+            </div>
+            <span className="hidden text-xs text-ash sm:block">Charts follow your intent, KD and text filters below.</span>
+          </div>
+
+          {view === 'charts' && (
+            <div className="space-y-5">
+              <div className="grid gap-5 xl:grid-cols-[1.6fr_1fr]">
+                <ChartCard title="3D keyword landscape" sub="Height = est. monthly searches · left→right = difficulty · rows = search intent. Drag to rotate, hover a bar."
+                  legend={<span className="pill pill-accent"><Box size={12} />Top 70 by volume</span>}>
+                  <Landscape ideas={rows} />
+                </ChartCard>
+                <div className="space-y-5">
+                  <ChartCard title="Overall difficulty"><KdGauge value={stats.avgKd} /></ChartCard>
+                  <IntentChart ideas={data.ideas} />
+                </div>
+              </div>
+              {rows.length > 0 && (
+                <div className="grid gap-5 xl:grid-cols-[1.5fr_1fr]">
+                  <OpportunityMap ideas={rows} />
+                  <DifficultyChart ideas={rows} />
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="grid gap-5 xl:grid-cols-[1fr_300px]">
             <div className="card-line overflow-hidden">
@@ -157,12 +194,13 @@ export default function KeywordResearch() {
                 </div>
               </div>
               <div className="scroll-thin max-h-[640px] overflow-auto">
-                <table className="w-full min-w-[720px] text-sm">
+                <table className="w-full min-w-[820px] text-sm">
                   <thead className="sticky top-0 z-10 border-b border-mist bg-white">
                     <tr>
                       <th className="w-10" />
                       <Th k="keyword">Keyword</Th>
                       <th className="px-4 py-3 text-left text-[11px] font-medium uppercase tracking-wide text-slate">Intent</th>
+                      <Th k="volume" className="w-28">Volume</Th>
                       <Th k="interest" className="w-32">Interest</Th>
                       <Th k="difficulty" className="w-36">Difficulty</Th>
                       <Th k="opportunity" className="w-28">Opportunity</Th>
@@ -181,17 +219,18 @@ export default function KeywordResearch() {
                           </td>
                           <td className="px-4 py-2.5 font-medium text-iris">{r.keyword}</td>
                           <td className="px-4 py-2.5"><span className={`pill ${intentCls[r.intent]}`}>{r.intent}</span></td>
+                          <td className="px-4 py-2.5 font-medium text-iris" title="Estimated monthly searches">~{fmtVol(estVolume(r))}</td>
                           <td className="px-4 py-2.5"><div className="flex items-center gap-2"><span className="w-7 text-slate">{r.interest}</span><Meter value={r.interest} /></div></td>
                           <td className="px-4 py-2.5"><span className="inline-flex items-center gap-2 text-slate"><span className="size-2 rounded-full" style={{ background: difficultyColor(r.difficulty) }} /><b className="font-medium text-iris">{r.difficulty}</b><span className="text-xs text-ash">{difficultyLabel(r.difficulty)}</span></span></td>
                           <td className="px-4 py-2.5"><span className="font-display text-[17px] text-iris">{r.opportunity}</span></td>
                         </tr>
                       )
                     })}
-                    {rows.length === 0 && <tr><td colSpan={6} className="py-12 text-center text-ash">No keywords match these filters.</td></tr>}
+                    {rows.length === 0 && <tr><td colSpan={7} className="py-12 text-center text-ash">No keywords match these filters.</td></tr>}
                   </tbody>
                 </table>
               </div>
-              <div className="border-t border-mist px-4 py-2.5 text-xs text-ash">Showing {rows.length} of {data.ideas.length}. Interest, difficulty and opportunity are relative estimates (0–100).</div>
+              <div className="border-t border-mist px-4 py-2.5 text-xs text-ash">Showing {rows.length} of {data.ideas.length}. Volume is an estimated monthly search count; interest, difficulty and opportunity are relative scores (0–100). Exact volumes need a paid data source such as Google Ads.</div>
             </div>
 
             <div className="space-y-5">
@@ -225,5 +264,20 @@ export default function KeywordResearch() {
         </div>
       )}
     </>
+  )
+}
+
+function Landscape({ ideas }: { ideas: KeywordIdea[] }) {
+  const { ref, near, visible } = useNearView<HTMLDivElement>()
+  return (
+    <div ref={ref} className="relative h-[380px] overflow-hidden rounded-card bg-gradient-to-b from-white to-mistv/60 md:h-[440px]">
+      {near && ideas.length > 0 && <Suspense fallback={<div className="skeleton absolute inset-0" />}><Keyword3D ideas={ideas} active={visible} /></Suspense>}
+      {ideas.length === 0 && <div className="grid h-full place-items-center text-sm text-ash">No keywords match these filters.</div>}
+      <div className="pointer-events-none absolute bottom-3 left-3 flex flex-wrap gap-x-3 gap-y-1 rounded-card bg-white/85 px-3 py-2 text-[11px] text-slate backdrop-blur">
+        {([['Easy', 0], ['Possible', 30], ['Hard', 55], ['Very hard', 75]] as const).map(([l, v]) => (
+          <span key={l} className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm" style={{ background: difficultyColor(v) }} />{l}</span>
+        ))}
+      </div>
+    </div>
   )
 }
