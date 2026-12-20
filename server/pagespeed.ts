@@ -1,4 +1,4 @@
-import { normalizeUrl } from './audit.ts'
+import { normalizeUrl } from './audit.js'
 
 export type Strategy = 'mobile' | 'desktop'
 export type Rating = 'good' | 'average' | 'poor'

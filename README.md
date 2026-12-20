@@ -21,6 +21,12 @@ A full-stack SEO workspace: a premium marketing site with a 3D hero, plus a work
 - **SERP Preview** (`/app/serp`) — pixel-width title/description checks, desktop/mobile Google preview, social card preview, ready-to-copy meta/OG/Twitter tags.
 - **Overview & Reports** — score trend chart, audit history with category breakdowns, saved keywords and drafts (stored in localStorage).
 
+## Project structure
+- `src/` — React app (marketing site and the `/app` workspace)
+- `server/app.ts` — Express API routes; `server/index.ts` runs it as a normal Node server
+- `api/index.ts` — the same API as a Vercel function
+- `server/audit.ts`, `keywords.ts`, `pagespeed.ts` — the analysis engines
+
 ## Stack
 React 19 + Vite + Tailwind v4 + Framer Motion + React Three Fiber (3D) · Express 5 + Cheerio API.
 
@@ -30,6 +36,13 @@ npm install
 npm run dev        # web on :5173, API on :8787 (proxied at /api)
 npm run build && npm start   # production: one server on $PORT (default 8787)
 ```
+
+## Deploy free on Vercel
+1. Sign in at vercel.com with GitHub → **Add New → Project** → import this repository.
+2. Leave the settings as they are (`vercel.json` sets the build, output folder and routes) → **Deploy**.
+3. Optional: Project → Settings → **Environment Variables** → add `PAGESPEED_API_KEY`, then redeploy.
+
+How it works on Vercel: the Vite build in `dist/` is served as static files, and every `/api/*` request runs the Express app in `api/index.ts` as a serverless function (up to 60 seconds, enough for PageSpeed tests). Every push to `main` redeploys automatically.
 
 ## Deploy free on Hugging Face Spaces (no credit card)
 1. Create a free account at huggingface.co → **New Space** → name it `rankora`, SDK **Docker**, template **Blank**, hardware **CPU basic (free)**.
