@@ -4,10 +4,11 @@ import type { AuditResult } from './api'
 export interface AuditRecord { id: string; url: string; host: string; score: number; at: string; result: AuditResult }
 export interface SavedKeyword { keyword: string; interest: number; difficulty: number; intent: string; savedAt: string }
 export interface DraftRecord { id: string; title: string; keyword: string; score: number; words: number; at: string }
+export interface TaskRecord { id: string; text: string; done: boolean; source?: string; at: string }
 
-interface State { audits: AuditRecord[]; keywords: SavedKeyword[]; drafts: DraftRecord[] }
+interface State { audits: AuditRecord[]; keywords: SavedKeyword[]; drafts: DraftRecord[]; tasks: TaskRecord[] }
 const BASE = 'rankora:v1'
-const empty: State = { audits: [], keywords: [], drafts: [] }
+const empty: State = { audits: [], keywords: [], drafts: [], tasks: [] }
 /** Guests keep the original key; each signed-in account gets its own. */
 let KEY = BASE
 
@@ -45,6 +46,13 @@ export const store = {
   saveDraft(d: Omit<DraftRecord, 'id' | 'at'>) {
     set({ drafts: [{ ...d, id: crypto.randomUUID(), at: new Date().toISOString() }, ...state.drafts].slice(0, 30) })
   },
+  addTask(text: string, source?: string) {
+    const t = text.trim()
+    if (!t || state.tasks.some((x) => x.text === t && !x.done)) return
+    set({ tasks: [{ id: crypto.randomUUID(), text: t, done: false, source, at: new Date().toISOString() }, ...state.tasks].slice(0, 100) })
+  },
+  toggleTask(id: string) { set({ tasks: state.tasks.map((t) => (t.id === id ? { ...t, done: !t.done } : t)) }) },
+  removeTask(id: string) { set({ tasks: state.tasks.filter((t) => t.id !== id) }) },
   clearAll() { set(empty) },
 }
 
