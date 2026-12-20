@@ -1,0 +1,43 @@
+# Rankora — SEO Analyzer, Keyword Research & Content Optimizer
+
+A full-stack SEO workspace: a premium marketing site with a 3D hero, plus a working app.
+
+## Features
+- **Site Audit** (`/app/audit`) — fetches any public URL server-side and runs 27 weighted checks (meta, content, links, technical, social, performance) with a 0–100 score, per-category scores, heading outline, top terms, snippet preview, robots.txt/sitemap detection, and PDF/JSON export.
+- **Google PageSpeed Insights** — every live audit also runs Google's Lighthouse test (mobile and desktop): Performance, SEO, Accessibility and Best-practices scores, real-user Core Web Vitals (last 28 days), lab metrics, top speed opportunities and the page screenshot.
+- **Keyword Research** (`/app/keywords`) — expands a seed via live autocomplete (Google → DuckDuckGo fallback → offline pattern expansion), classifies intent, estimates interest/difficulty/opportunity, clusters topics, extracts questions, saves keywords, exports CSV.
+- **Content Optimizer** (`/app/content`) — live scoring of drafts: Flesch readability, keyword placement and density, sentence length, passive voice, transitions, subheading cadence. Autosaves.
+- **SERP Preview** (`/app/serp`) — pixel-width title/description checks, desktop/mobile Google preview, social card preview, ready-to-copy meta/OG/Twitter tags.
+- **Overview & Reports** — score trend chart, audit history with category breakdowns, saved keywords and drafts (stored in localStorage).
+
+## Stack
+React 19 + Vite + Tailwind v4 + Framer Motion + React Three Fiber (3D) · Express 5 + Cheerio API.
+
+## Run
+```bash
+npm install
+npm run dev        # web on :5173, API on :8787 (proxied at /api)
+npm run build && npm start   # production: one server on $PORT (default 8787)
+```
+
+## Deploy free on Render
+1. Push this folder to a GitHub repository.
+2. Sign in at render.com with GitHub → **New → Blueprint** → pick the repository. Render reads `render.yaml` and creates a free web service.
+3. When asked, paste your `PAGESPEED_API_KEY` (optional), then **Apply**. The first build takes a few minutes.
+4. Your app is live at `https://rankora-xxxx.onrender.com`. Every push to `main` redeploys automatically.
+
+Free services sleep after about 15 minutes without visitors; the next visit wakes them in under a minute. Open the link once before showing it.
+
+Other hosts: the included `Dockerfile` runs on Railway, Fly.io, Koyeb or any VPS (`docker build -t rankora . && docker run -p 8787:8787 rankora`).
+
+## PageSpeed API key (free)
+1. Open Google Cloud Console → create a project → APIs & Services → Library → enable **PageSpeed Insights API**.
+2. APIs & Services → Credentials → **Create credentials → API key**.
+3. Copy `.env.example` to `.env` and set `PAGESPEED_API_KEY=your-key`, then restart the server.
+
+The key stays on the server and is never sent to the browser. Without a key, Google's shared anonymous quota is usually exhausted, so tests fail with a message saying to add a key.
+
+## Notes
+- Keyword metrics are relative estimates, not search-volume data. Plug in a paid data API in `server/keywords.ts` for absolute volumes.
+- Auth, billing and team seats shown on the pricing section are UI only.
+- Private/local addresses are blocked from auditing; set `ALLOW_PRIVATE_TARGETS=1` for local testing.

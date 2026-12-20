@@ -1,0 +1,15 @@
+# Render Blueprint — one free web service that serves the app and its API.
+services:
+  - type: web
+    name: rankora
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: PAGESPEED_API_KEY
+        sync: false # you paste your key in the Render dashboard; it is never stored in Git
