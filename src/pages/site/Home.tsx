@@ -9,6 +9,8 @@ import { DashboardMock } from '../../components/DashboardMock'
 import { Footer, Navbar } from '../../components/SiteChrome'
 import { Meter, Reveal, ScoreRing, SectionHeading, SeverityIcon } from '../../components/ui'
 import { CountUp, Magnetic, ScrollProgress, Spotlight, WordReveal, useNearView } from '../../components/motion'
+import { useAuth } from '../../lib/auth'
+import { PLANS, TRIAL_DAYS } from '../../lib/plan'
 
 const RankCity3D = lazy(() => import('../../components/RankCity3D'))
 
@@ -335,15 +337,20 @@ function How() {
 
 function Pricing() {
   const [yearly, setYearly] = useState(true)
-  const plans = [
-    { n: 'Starter', p: 0, d: 'For trying Rankora on your own site.', f: ['10 audits / month', '50 keyword ideas / search', 'Content optimizer', 'SERP preview'], cta: 'Start free' },
-    { n: 'Pro', p: 29, d: 'For marketers and growing businesses.', f: ['Unlimited audits', '250 keyword ideas / search', 'Saved keyword lists', 'PDF & JSON exports', 'Audit history & trends', 'Priority support'], cta: 'Start 14-day trial', hot: true },
-    { n: 'Agency', p: 89, d: 'For teams managing many clients.', f: ['Everything in Pro', '10 team seats', 'Client workspaces', 'White-label reports', 'API access', 'Dedicated manager'], cta: 'Contact sales' },
-  ]
+  const { user } = useAuth()
+  const plans = (['free', 'pro', 'agency'] as const).map((id) => ({
+    id, n: PLANS[id].name, p: PLANS[id].price, d: PLANS[id].tagline, f: PLANS[id].features, hot: id === 'pro',
+    cta: id === 'free' ? 'Start free' : id === 'pro' ? `Start ${TRIAL_DAYS}-day free trial` : 'Choose Agency',
+  }))
+  const ctaTo = (id: string) => {
+    if (id === 'free' || (id === 'pro' && !user)) return user ? '/app' : '/signup'
+    const co = `/checkout?plan=${id}&billing=${yearly ? 'yearly' : 'monthly'}`
+    return user ? co : `/signup?next=${encodeURIComponent(co)}`
+  }
   return (
     <section id="pricing" className="bg-white py-24">
       <div className="container-page">
-        <Reveal><SectionHeading tag="Pricing" title="Simple plans that scale with you." sub="Start free. Upgrade when you're ready. Cancel any time." /></Reveal>
+        <Reveal><SectionHeading tag="Pricing" title="Simple plans that scale with you." sub={`Every new account gets ${TRIAL_DAYS} days of full Pro, free. Upgrade when you're ready.`} /></Reveal>
         <div className="mt-8 flex justify-center">
           <div className="inline-flex rounded-pill bg-paper p-1 ring-1 ring-mist">
             {[['Monthly', false], ['Yearly', true]].map(([l, v]) => (
@@ -370,7 +377,7 @@ function Pricing() {
                     <li key={f} className={`flex items-center gap-2.5 text-sm ${p.hot ? 'text-white/90' : 'text-charcoal'}`}><Check size={15} className={p.hot ? 'text-lavender' : 'text-amethyst'} strokeWidth={2.6} />{f}</li>
                   ))}
                 </ul>
-                <Link to="/app" className={`btn mt-8 w-full ${p.hot ? 'bg-white text-iris hover:bg-mistv' : 'btn-ghost'}`}>{p.cta}</Link>
+                <Link to={ctaTo(p.id)} className={`btn mt-8 w-full ${p.hot ? 'bg-white text-iris hover:bg-mistv' : 'btn-ghost'}`}>{p.cta}</Link>
               </div>
             </Reveal>
           ))}

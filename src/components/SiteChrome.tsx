@@ -3,7 +3,7 @@ import { ArrowRight, Menu, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Logo } from './Logo'
-import { AUTH_ENABLED, displayName, useAuth } from '../lib/auth'
+import { displayName, useAuth } from '../lib/auth'
 
 const NAV = [
   { href: '#features', label: 'Features' },
@@ -15,8 +15,8 @@ const NAV = [
 
 export function Navbar() {
   const { user } = useAuth()
-  const loginTo = AUTH_ENABLED ? '/login' : '/app'
-  const signupTo = AUTH_ENABLED ? '/signup' : '/app'
+  const loginTo = '/login'
+  const signupTo = '/signup'
   const [open, setOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
   useEffect(() => {

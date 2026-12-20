@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'react'
 import { createBrowserRouter, createMemoryRouter, RouterProvider, Link, Navigate, useLocation } from 'react-router-dom'
-import { AUTH_ENABLED, AuthProvider, useAuth } from './lib/auth'
+import { AuthProvider, useAuth } from './lib/auth'
 import { STATIC } from './lib/api'
 import Home from './pages/site/Home'
 import AppLayout from './pages/app/AppLayout'
@@ -12,6 +12,8 @@ const ContentOptimizer = lazy(() => import('./pages/app/ContentOptimizer'))
 const SerpPreview = lazy(() => import('./pages/app/SerpPreview'))
 const Reports = lazy(() => import('./pages/app/Reports'))
 const AuthPage = lazy(() => import('./pages/auth/Auth'))
+const Billing = lazy(() => import('./pages/app/Billing'))
+const Checkout = lazy(() => import('./pages/checkout/Checkout'))
 
 const page = (el: React.ReactNode) => <Suspense fallback={<div className="skeleton h-[60vh]" />}>{el}</Suspense>
 
@@ -23,11 +25,10 @@ function FullLoader() {
   )
 }
 
-/** Sends signed-out visitors to /login when accounts are on; guests use the app freely otherwise. */
+/** Sends signed-out visitors to /login, then back to where they were going. */
 function RequireAuth({ children }: { children: React.ReactNode }) {
   const { ready, user } = useAuth()
   const loc = useLocation()
-  if (!AUTH_ENABLED) return <>{children}</>
   if (!ready) return <FullLoader />
   if (!user) return <Navigate to={`/login?next=${encodeURIComponent(loc.pathname + loc.search)}`} replace />
   return <>{children}</>
@@ -63,8 +64,10 @@ const routes = ([
       { path: 'content', element: page(<ContentOptimizer />) },
       { path: 'serp', element: page(<SerpPreview />) },
       { path: 'reports', element: page(<Reports />) },
+      { path: 'billing', element: page(<Billing />) },
     ],
   },
+  { path: '/checkout', element: <RequireAuth><Suspense fallback={<FullLoader />}><Checkout /></Suspense></RequireAuth> },
   { path: '*', element: <NotFound /> },
 ])
 

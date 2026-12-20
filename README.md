@@ -66,6 +66,15 @@ Free services sleep after about 15 minutes without visitors; the next visit wake
 
 Other hosts: the included `Dockerfile` runs on Railway, Fly.io, Koyeb or any VPS (`docker build -t rankora . && docker run -p 8787:8787 rankora`).
 
+## Plans, free trial & checkout
+- Every new account gets **3 days of full Pro** (no card). After that it moves to **Starter** (3 audits, 5 keyword searches a day, 50 ideas per search, no PageSpeed) unless it upgrades.
+- **Plan & usage** (`/app/billing`) shows the trial countdown, today’s usage bars (reset at midnight), plans and billing history.
+- **Checkout** (`/checkout?plan=pro&billing=yearly`) has a 3D scene, a 3D card that tilts and flips, and a card form. It runs in **test mode**: only public test cards work (`4242 4242 4242 4242`, any future date, any CVC; `4000 0000 0000 0002` shows a decline). Card details never leave the browser and real cards are refused. To take real money, connect a payment processor such as Stripe.
+- Usage counts are kept in the browser, so they’re for demos rather than strict enforcement.
+
+## Accounts without setup
+With no Supabase keys, login and signup still work using **demo accounts saved in the browser** (passwords are hashed with PBKDF2). Each browser has its own accounts, and reset-password emails aren’t available. Add Supabase (below) for real accounts that work on every device.
+
 ## Accounts: login & signup (free, Supabase)
 Rankora uses Supabase Auth for sign-up, log-in, email confirmation and password reset. Without keys the app runs in guest mode (no login).
 

@@ -7,6 +7,8 @@ import { store, useStore } from '../../lib/storage'
 import { Empty, Meter, ScoreRing, SeverityBadge, SeverityIcon, scoreColor } from '../../components/ui'
 import { PageHeader } from './AppLayout'
 import { PageSpeedPanel } from '../../components/PageSpeedPanel'
+import { LimitNotice } from '../../components/PlanUI'
+import { usePlan } from '../../lib/plan'
 
 const CATS: Category[] = ['Meta', 'Content', 'Technical', 'Links', 'Social', 'Performance']
 const STEPS = ['Resolving host', 'Fetching page', 'Parsing HTML', 'Checking robots.txt & sitemap', 'Scoring 27 checks']
@@ -205,12 +207,16 @@ export default function SiteAudit() {
   const ran = useRef(false)
   const [mode, setMode] = useState<'url' | 'html'>(STATIC ? 'html' : 'url')
   const [html, setHtml] = useState('')
+  const plan = usePlan()
+  const [limited, setLimited] = useState(false)
 
   const run = async (target: string) => {
     if (!target.trim()) return
-    setLoading(true); setError(''); setResult(null)
+    if (!plan.canUse('audits')) { setLimited(true); setResult(null); return }
+    setLoading(true); setError(''); setResult(null); setLimited(false)
     try {
       const r = await api.audit(target)
+      plan.consume('audits')
       setResult(r)
       store.addAudit(r)
       setParams({ url: target }, { replace: true })
@@ -222,10 +228,12 @@ export default function SiteAudit() {
   }
   const runHtml = async () => {
     if (!html.trim()) return
-    setLoading(true); setError(''); setResult(null)
+    if (!plan.canUse('audits')) { setLimited(true); setResult(null); return }
+    setLoading(true); setError(''); setResult(null); setLimited(false)
     try {
       await new Promise((res) => setTimeout(res, 600))
       const r = await api.auditHtml(html, url)
+      plan.consume('audits')
       setResult(r)
       store.addAudit(r)
     } catch (e: any) {
@@ -271,6 +279,7 @@ export default function SiteAudit() {
         )}
       </form>
 
+      {limited && <div className="mb-6"><LimitNotice feature="audits" /></div>}
       {error && (
         <div className="mb-6 flex items-start gap-3 rounded-card border border-[#f3c4cc] bg-[#fdf1f3] p-4 text-sm text-bad">
           <SeverityIcon s="fail" /> <div><b>Audit failed.</b> {error}</div>

@@ -3,6 +3,8 @@ import { Gauge, Monitor, RotateCw, Smartphone, Timer, Users, Zap } from 'lucide-
 import { useEffect, useRef, useState } from 'react'
 import { api, type PageSpeedResult, type Rating, type Strategy } from '../lib/api'
 import { Meter, ScoreRing } from './ui'
+import { LimitNotice } from './PlanUI'
+import { usePlan } from '../lib/plan'
 
 const dot: Record<Rating, string> = { good: '#1f9d6b', average: '#c98a0b', poor: '#d1435b' }
 const word: Record<Rating, string> = { good: 'Good', average: 'Needs improvement', poor: 'Poor' }
@@ -28,13 +30,16 @@ export function PageSpeedPanel({ url }: { url: string }) {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const req = useRef(0)
+  const plan = usePlan()
+  const [limited, setLimited] = useState(false)
 
   const run = async (st: Strategy) => {
     const id = ++req.current
-    setLoading(true); setError('')
+    if (!plan.canUse('pagespeed')) { setLimited(true); setLoading(false); return }
+    setLoading(true); setError(''); setLimited(false)
     try {
       const r = await api.pagespeed(url, st)
-      if (id === req.current) setData((d) => ({ ...d, [st]: r }))
+      if (id === req.current) { plan.consume('pagespeed'); setData((d) => ({ ...d, [st]: r })) }
     } catch (e: any) {
       if (id === req.current) setError(e.message)
     } finally {
@@ -47,6 +52,8 @@ export function PageSpeedPanel({ url }: { url: string }) {
   const r = data[strategy]
   const scores = r ? ([['Performance', r.scores.performance], ['SEO', r.scores.seo], ['Accessibility', r.scores.accessibility], ['Best practices', r.scores.bestPractices]] as const) : []
   const maxSave = r?.opportunities[0]?.savingsMs || 1
+
+  if (limited && !r) return <LimitNotice feature="pagespeed" compact />
 
   return (
     <div className="card-line overflow-hidden">

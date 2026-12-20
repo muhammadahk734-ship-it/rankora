@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useStore } from '../../lib/storage'
 import { displayName, useAuth } from '../../lib/auth'
 import { StatCard, difficultyColor, scoreColor } from '../../components/ui'
+import { TrialBanner, WelcomeTrial } from '../../components/PlanUI'
 
 function TrendChart({ points }: { points: { score: number; label: string }[] }) {
   const W = 640, H = 200, P = 28
@@ -50,6 +51,8 @@ export default function Dashboard() {
 
   return (
     <>
+      <WelcomeTrial />
+      <TrialBanner />
       <div className="wash relative mb-7 overflow-hidden rounded-large p-6 ring-1 ring-mist md:p-9">
         <div className="pointer-events-none absolute -right-20 -top-24 size-80 rounded-full bg-lavender/40 blur-3xl" />
         <div className="relative grid gap-6 lg:grid-cols-[1fr_auto] lg:items-end">

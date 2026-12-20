@@ -1,10 +1,12 @@
 import { ArrowDownUp, ArrowRight, Bookmark, BookmarkCheck, Copy, Download, HelpCircle, Layers, Search } from 'lucide-react'
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { STATIC, api, type Intent, type KeywordIdea, type KeywordReport } from '../../lib/api'
 import { store, useStore } from '../../lib/storage'
 import { Empty, Meter, StatCard, difficultyColor, difficultyLabel } from '../../components/ui'
 import { PageHeader } from './AppLayout'
+import { LimitNotice } from '../../components/PlanUI'
+import { usePlan } from '../../lib/plan'
 
 type SortKey = 'opportunity' | 'interest' | 'difficulty' | 'keyword' | 'words'
 const INTENTS: (Intent | 'All')[] = ['All', 'Informational', 'Commercial', 'Transactional', 'Navigational']
@@ -32,17 +34,24 @@ export default function KeywordResearch() {
   const [sort, setSort] = useState<{ k: SortKey; dir: 1 | -1 }>({ k: 'opportunity', dir: -1 })
   const [copied, setCopied] = useState(false)
   const saved = useStore((s) => s.keywords)
+  const plan = usePlan()
+  const [limited, setLimited] = useState(false)
+  const [hidden, setHidden] = useState(0)
   const savedSet = useMemo(() => new Set(saved.map((s) => s.keyword)), [saved])
 
   const run = async (seed: string) => {
     if (!seed.trim()) return
-    setLoading(true); setError('')
+    if (!plan.canUse('keywords')) { setLimited(true); return }
+    setLoading(true); setError(''); setLimited(false)
     try {
       const r = await api.keywords(seed, 'en', gl)
-      setData(r); setParams({ q: seed }, { replace: true })
+      plan.consume('keywords')
+      setHidden(Math.max(0, r.ideas.length - plan.ideas))
+      setData({ ...r, ideas: r.ideas.slice(0, plan.ideas) }); setParams({ q: seed }, { replace: true })
     } catch (e: any) { setError(e.message) } finally { setLoading(false) }
   }
-  useEffect(() => { if (params.get('q')) run(params.get('q')!) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const ran = useRef(false)
+  useEffect(() => { if (!ran.current && params.get('q')) { ran.current = true; run(params.get('q')!) } }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const rows = useMemo(() => {
     if (!data) return []
@@ -90,6 +99,13 @@ export default function KeywordResearch() {
         <button disabled={loading || !q.trim()} className="btn btn-primary !py-3">{loading ? 'Researching…' : <>Find keywords <ArrowRight size={16} /></>}</button>
       </form>
 
+      {limited && <div className="mb-6"><LimitNotice feature="keywords" /></div>}
+      {data && hidden > 0 && (
+        <div className="mb-6 flex flex-wrap items-center gap-3 rounded-card bg-mistv px-4 py-3 text-sm text-iris">
+          <span className="flex-1">Showing {plan.ideas} of {plan.ideas + hidden} ideas on {plan.label}.</span>
+          <Link to="/checkout?plan=pro" className="font-medium text-amethyst hover:underline">Upgrade to see all</Link>
+        </div>
+      )}
       {error && <div className="mb-6 rounded-card border border-[#f3c4cc] bg-[#fdf1f3] p-4 text-sm text-bad">{error}</div>}
 
       {loading && (

@@ -4,7 +4,8 @@ import { lazy, Suspense, useEffect, useState, type FormEvent, type ReactNode } f
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { Logo } from '../../components/Logo'
 import { ScoreRing } from '../../components/ui'
-import { AUTH_ENABLED, GOOGLE_ENABLED, useAuth } from '../../lib/auth'
+import { AUTH_MODE, GOOGLE_ENABLED, useAuth } from '../../lib/auth'
+import { TRIAL_DAYS } from '../../lib/plan'
 
 const AuthScene = lazy(() => import('../../components/AuthScene'))
 
@@ -12,7 +13,7 @@ type Mode = 'login' | 'signup' | 'forgot' | 'reset'
 
 const copy: Record<Mode, { title: string; sub: string }> = {
   login: { title: 'Welcome back', sub: 'Log in to see your audits, saved keywords and drafts.' },
-  signup: { title: 'Create your account', sub: 'Free forever on Starter. No credit card needed.' },
+  signup: { title: 'Create your account', sub: `Get ${TRIAL_DAYS} days of full Pro access free. No credit card needed.` },
   forgot: { title: 'Reset your password', sub: 'Enter your email and we’ll send you a reset link.' },
   reset: { title: 'Choose a new password', sub: 'Pick something you haven’t used before.' },
 }
@@ -101,7 +102,7 @@ export default function AuthPage({ mode }: { mode: Mode }) {
 
   useEffect(() => { setError(''); setSent('') }, [mode])
 
-  if (AUTH_ENABLED && auth.ready && auth.user && (mode === 'login' || mode === 'signup')) return <Navigate to={next} replace />
+  if (auth.ready && auth.user && (mode === 'login' || mode === 'signup')) return <Navigate to={next} replace />
 
   const s = strength(password)
   const submit = async (e: FormEvent) => {
@@ -141,14 +142,7 @@ export default function AuthPage({ mode }: { mode: Mode }) {
         <div className="mx-auto flex w-full max-w-[420px] flex-1 flex-col justify-center py-10">
           <AnimatePresence mode="wait">
             <motion.div key={mode + sent} initial={{ opacity: 0, y: 16, filter: 'blur(6px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}>
-              {!AUTH_ENABLED ? (
-                <div className="card p-7">
-                  <div className="grid size-12 place-items-center rounded-card bg-mistv text-amethyst"><Lock size={20} /></div>
-                  <h1 className="mt-5 text-[30px]">Accounts aren’t switched on yet</h1>
-                  <p className="mt-3 text-sm text-slate">This copy of Rankora has no sign-in service connected, so everything you do is saved in this browser only. The site owner can turn on accounts by adding Supabase keys (see the README).</p>
-                  <Link to="/app" className="btn btn-primary mt-6 w-full">Continue as guest <ArrowRight size={16} /></Link>
-                </div>
-              ) : sent ? (
+              {sent ? (
                 <div className="card p-7 text-center">
                   <motion.div initial={{ scale: 0.5, rotate: -20 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 260, damping: 14 }}
                     className="mx-auto grid size-16 place-items-center rounded-full bg-mistv text-amethyst"><MailCheck size={28} /></motion.div>
@@ -228,6 +222,7 @@ export default function AuthPage({ mode }: { mode: Mode }) {
                     {(mode === 'forgot' || mode === 'reset') && <Link to="/login" className="font-medium text-amethyst hover:underline">Back to log in</Link>}
                   </p>
                   {mode === 'signup' && <p className="mt-4 flex items-center justify-center gap-1.5 text-xs text-ash"><Sparkles size={12} />Your audits and keywords stay private to your account.</p>}
+                  {AUTH_MODE === 'local' && <p className="mt-4 flex items-center justify-center gap-1.5 text-center text-xs text-ash"><Lock size={12} />Demo accounts: saved securely in this browser.</p>}
                 </>
               )}
             </motion.div>

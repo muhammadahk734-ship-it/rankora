@@ -1,6 +1,8 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { BarChart3, ChevronDown, FileText, Gauge, HelpCircle, LayoutGrid, LogIn, LogOut, Menu, Search, Sparkles, X } from 'lucide-react'
-import { AUTH_ENABLED, displayName, useAuth } from '../../lib/auth'
+import { BarChart3, ChevronDown, CreditCard, FileText, Gauge, HelpCircle, LayoutGrid, LogOut, Menu, Search, Sparkles, X } from 'lucide-react'
+import { displayName, useAuth } from '../../lib/auth'
+import { usePlan } from '../../lib/plan'
+import { PlanWidget } from '../../components/PlanUI'
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { Logo } from '../../components/Logo'
@@ -12,6 +14,7 @@ const NAV = [
   { to: '/app/content', label: 'Content Optimizer', icon: FileText },
   { to: '/app/serp', label: 'SERP Preview', icon: Sparkles },
   { to: '/app/reports', label: 'Reports', icon: BarChart3 },
+  { to: '/app/billing', label: 'Plan & usage', icon: CreditCard },
 ]
 
 function Sidebar({ onNav }: { onNav?: () => void }) {
@@ -33,14 +36,7 @@ function Sidebar({ onNav }: { onNav?: () => void }) {
         </nav>
       </div>
       <div className="mt-auto p-4">
-        <div className="relative overflow-hidden rounded-card bg-iris p-4 text-white">
-          <div className="beam pointer-events-none absolute -right-10 -top-10 size-28 rounded-full opacity-50 blur-2xl" />
-          <div className="relative">
-            <div className="text-sm font-bold">Upgrade to Pro</div>
-            <p className="mt-1 text-xs text-white/70">Unlimited audits, exports and saved keyword lists.</p>
-            <Link to="/" className="mt-3 inline-flex rounded-card bg-white px-3 py-1.5 text-xs font-medium text-iris">See plans</Link>
-          </div>
-        </div>
+        <PlanWidget onNav={onNav} />
         <Link to="/" className="mt-3 flex items-center gap-2 px-2 text-xs text-slate hover:text-amethyst"><HelpCircle size={14} />Help & FAQ</Link>
       </div>
     </div>
@@ -71,7 +67,7 @@ export default function AppLayout() {
             <span className="text-ash">Workspace</span><span className="text-smoke">/</span><span className="font-medium text-iris">{current?.label ?? 'Overview'}</span>
           </div>
           <div className="ml-auto flex items-center gap-3">
-            <span className="pill pill-accent hidden sm:inline-flex">Starter plan</span>
+            <PlanPill />
             <UserMenu />
           </div>
         </header>
@@ -82,6 +78,15 @@ export default function AppLayout() {
         </main>
       </div>
     </div>
+  )
+}
+
+function PlanPill() {
+  const p = usePlan()
+  return (
+    <Link to="/app/billing" className={`pill hidden sm:inline-flex ${p.inTrial ? 'beam text-white' : 'pill-accent'}`}>
+      {p.label}{p.inTrial ? ` · ${Math.ceil(p.trialLeftMs / 86_400_000)}d left` : ''}
+    </Link>
   )
 }
 
@@ -96,7 +101,7 @@ function UserMenu() {
     document.addEventListener('mousedown', close); document.addEventListener('keydown', esc)
     return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', esc) }
   }, [open])
-  const name = user ? displayName(user) : 'Guest'
+  const name = displayName(user)
   return (
     <div className="relative" data-usermenu>
       <button onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-haspopup="menu" className="flex items-center gap-2 rounded-pill p-1 pr-2 transition hover:bg-paper">
@@ -110,14 +115,12 @@ function UserMenu() {
             className="card absolute right-0 top-12 w-64 origin-top-right p-2">
             <div className="border-b border-mist px-3 pb-3 pt-2">
               <div className="truncate text-sm font-bold text-iris">{name}</div>
-              <div className="truncate text-xs text-ash">{user?.email || (AUTH_ENABLED ? 'Not signed in' : 'Data saved in this browser')}</div>
+              <div className="truncate text-xs text-ash">{user?.email}</div>
             </div>
             <Link to="/" role="menuitem" onClick={() => setOpen(false)} className="mt-1 flex items-center gap-2.5 rounded-card px-3 py-2 text-sm text-plum hover:bg-paper"><LayoutGrid size={15} />Back to website</Link>
-            {AUTH_ENABLED && user && (
+            <Link to="/app/billing" role="menuitem" onClick={() => setOpen(false)} className="flex items-center gap-2.5 rounded-card px-3 py-2 text-sm text-plum hover:bg-paper"><CreditCard size={15} />Plan & usage</Link>
+            {user && (
               <button role="menuitem" onClick={async () => { await signOut(); nav('/login', { replace: true }) }} className="flex w-full items-center gap-2.5 rounded-card px-3 py-2 text-left text-sm text-bad hover:bg-[#fdf1f3]"><LogOut size={15} />Sign out</button>
-            )}
-            {AUTH_ENABLED && !user && (
-              <Link to="/login" role="menuitem" className="flex items-center gap-2.5 rounded-card px-3 py-2 text-sm text-amethyst hover:bg-mistv"><LogIn size={15} />Log in</Link>
             )}
           </motion.div>
         )}
