@@ -9,7 +9,7 @@ export interface ChatMessage { role: 'user' | 'assistant'; text: string }
 export interface AiRequest { task: AiTask; messages?: ChatMessage[]; context?: string; input?: Record<string, string> }
 
 export const AI_ENABLED = () => Boolean(process.env.GEMINI_API_KEY)
-const MODELS = () => [...new Set([process.env.GEMINI_MODEL, 'gemini-flash-latest', 'gemini-2.5-flash'].filter(Boolean) as string[])]
+const MODELS = () => [...new Set([process.env.GEMINI_MODEL, 'gemini-flash-latest', 'gemini-2.5-flash', 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite'].filter(Boolean) as string[])]
 const API = process.env.GEMINI_API_BASE || 'https://generativelanguage.googleapis.com/v1beta/models'
 
 const clip = (s: unknown, n: number) => String(s ?? '').slice(0, n)
@@ -104,6 +104,7 @@ function friendly(status: number, body: string): AiError {
   if (status === 429) return new AiError('The AI is busy right now (the free Gemini quota was reached). Wait a minute and try again.', 429)
   if (status === 400 && /API key/i.test(body)) return new AiError('The Gemini API key is invalid. Check GEMINI_API_KEY in the server settings.', 503)
   if (status === 403) return new AiError('The Gemini API key isn’t allowed to use this model. Check the key in Google AI Studio.', 503)
+  if (status === 503 || status === 500 || status === 504) return new AiError('Google’s AI is overloaded right now. Please try again in a minute.', 503)
   return new AiError(`The AI service returned an error (${status}). Try again in a moment.`)
 }
 
@@ -112,20 +113,34 @@ export async function* streamAi(r: AiRequest, signal?: AbortSignal): AsyncGenera
   const key = process.env.GEMINI_API_KEY
   if (!key) throw new AiError('AI isn’t set up yet: add GEMINI_API_KEY to the server.', 503)
   const payload = JSON.stringify(buildRequest(r))
+  // Free-tier models are often briefly overloaded (503) or rate-limited (429, counted per model):
+  // retry an overloaded model once, then move on to the next model.
   let res: Response | null = null
-  for (const model of MODELS()) {
-    try {
-      res = await fetch(`${API}/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`, {
-        method: 'POST', signal, body: payload,
-        headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-      })
-    } catch (e: any) {
-      if (e?.name === 'AbortError') throw e
-      throw new AiError('Couldn’t reach the AI service. Try again in a moment.')
+  let lastStatus = 0, lastBody = ''
+  const deadline = Date.now() + 25_000
+  outer: for (const model of MODELS()) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (Date.now() > deadline) break outer
+      try {
+        res = await fetch(`${API}/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`, {
+          method: 'POST', signal, body: payload,
+          headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+        })
+      } catch (e: any) {
+        if (e?.name === 'AbortError') throw e
+        res = null; lastStatus = 502
+        continue
+      }
+      if (res.ok && res.body) break outer
+      lastStatus = res.status
+      lastBody = await res.text().catch(() => '')
+      if (res.status === 500 || res.status === 503 || res.status === 504) { if (attempt === 0) await new Promise((r) => setTimeout(r, 800)); continue }
+      if (res.status === 404 || res.status === 429) continue outer
+      break outer // 400/403 etc.: the same error would repeat on every model
     }
-    if (res.status !== 404) break
   }
-  if (!res || !res.ok || !res.body) throw friendly(res?.status ?? 502, res ? await res.text().catch(() => '') : '')
+  if (lastStatus === 502 && !res) throw new AiError('Couldn’t reach the AI service. Try again in a moment.')
+  if (!res || !res.ok || !res.body) throw friendly(lastStatus || 502, lastBody)
 
   const reader = res.body.getReader()
   const dec = new TextDecoder()
