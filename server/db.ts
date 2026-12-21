@@ -34,9 +34,28 @@ export async function userFromRequest(req: Request): Promise<string | null> {
   return data.user.id
 }
 
+/** Turns a database error into a message that says how to fix it. */
+export function dbProblem(e: { code?: string; message?: string }) {
+  const m = e.message || ''
+  if (e.code === 'PGRST205' || e.code === '42P01' || /does not exist|schema cache/i.test(m)) return 'The database tables are missing: run supabase/schema.sql in the Supabase SQL Editor.'
+  if (e.code === '42501' || /permission denied/i.test(m)) return 'The server key can’t read the tables: re-run the latest supabase/schema.sql (it grants access), and check SUPABASE_SECRET_KEY is the secret key.'
+  if (/invalid api key|jwt|unauthorized/i.test(m)) return 'SUPABASE_SECRET_KEY is not valid for this project: copy a current secret key from Supabase → Project Settings → API Keys.'
+  return `Could not load your account (${e.code || 'error'}: ${m.slice(0, 160)}).`
+}
+
+/** Quick check used by /api/health, cached for 30 seconds. */
+let dbCheck: { at: number; ok: boolean; problem?: string } | null = null
+export async function checkDb() {
+  if (!admin) return { ok: false, problem: 'not configured' }
+  if (dbCheck && Date.now() - dbCheck.at < 30_000) return dbCheck
+  const { error } = await admin.from('profiles').select('id', { head: true, count: 'exact' }).limit(1)
+  dbCheck = { at: Date.now(), ok: !error, problem: error ? dbProblem(error) : undefined }
+  return dbCheck
+}
+
 export async function getProfile(userId: string): Promise<Profile> {
   const { data, error } = await admin!.from('profiles').select('*').eq('id', userId).maybeSingle()
-  if (error) throw new Error('Could not load your account. Has supabase/schema.sql been run?')
+  if (error) throw new Error(dbProblem(error))
   if (data) return data as Profile
   // Signed up before the schema existed and the backfill missed them: create the row now.
   const { data: u } = await admin!.auth.admin.getUserById(userId)

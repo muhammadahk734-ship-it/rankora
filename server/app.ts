@@ -4,7 +4,7 @@ import { researchKeywords } from './keywords.js'
 import { runPageSpeed } from './pagespeed.js'
 import { checkRank } from './rank.js'
 import { AI_ENABLED, AiError, streamAi, validate } from './ai.js'
-import { DB_ENABLED, admin, getProfile, invoiceId, meter, refund, requireUser } from './db.js'
+import { DB_ENABLED, admin, checkDb, getProfile, invoiceId, meter, refund, requireUser } from './db.js'
 import { chargeFor, type Billing, type PlanId } from './plans.js'
 
 // Load .env (PAGESPEED_API_KEY, PORT…) when present — Node 21.7+
@@ -27,7 +27,10 @@ app.use('/api', (req, res, next) => {
   next()
 })
 
-app.get('/api/health', (_req, res) => res.json({ ok: true, version: '1.3.0', pagespeedKey: Boolean(process.env.PAGESPEED_API_KEY), rankSource: process.env.SERPER_API_KEY ? 'google' : 'duckduckgo', db: DB_ENABLED, ai: AI_ENABLED() }))
+app.get('/api/health', async (_req, res) => {
+  const check = DB_ENABLED ? await checkDb().catch((e) => ({ ok: false, problem: String(e?.message || e) })) : null
+  res.json({ ok: true, version: '1.3.1', pagespeedKey: Boolean(process.env.PAGESPEED_API_KEY), rankSource: process.env.SERPER_API_KEY ? 'google' : 'duckduckgo', db: DB_ENABLED, dbReady: check ? check.ok : false, ...(check && !check.ok ? { dbProblem: check.problem } : {}), ai: AI_ENABLED() })
+})
 
 app.post('/api/audit', (req, res, next) => (String(req.body?.url || '') ? next() : res.status(400).json({ error: 'Enter a URL to audit' })), meter('audits'), async (req, res) => {
   const url = String(req.body?.url || '')

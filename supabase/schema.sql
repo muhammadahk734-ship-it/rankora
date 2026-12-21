@@ -157,6 +157,10 @@ create policy "Users read own invoices" on public.invoices for select to authent
 revoke insert, update, delete on public.invoices from anon, authenticated;
 grant select on public.invoices to authenticated;
 
+-- ---------- access for the Rankora server (service role) ----------
+grant usage on schema public to service_role, authenticated;
+grant all on public.profiles, public.usage, public.workspaces, public.invoices to service_role;
+
 -- ---------- live updates (Supabase Realtime) ----------
 do $$
 declare t text;
