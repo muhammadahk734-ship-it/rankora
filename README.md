@@ -76,21 +76,34 @@ Track where your domain ranks for a list of keywords and keep a history: visibil
 - Every new account gets **3 days of full Pro** (no card). After that it moves to **Starter** (3 audits, 5 keyword searches a day, 50 ideas per search, no PageSpeed) unless it upgrades.
 - **Plan & usage** (`/app/billing`) shows the trial countdown, today’s usage bars (reset at midnight), plans and billing history.
 - **Checkout** (`/checkout?plan=pro&billing=yearly`) has a 3D scene, a 3D card that tilts and flips, and a card form. It runs in **test mode**: only public test cards work (`4242 4242 4242 4242`, any future date, any CVC; `4000 0000 0000 0002` shows a decline). Card details never leave the browser and real cards are refused. To take real money, connect a payment processor such as Stripe.
-- Usage counts are kept in the browser, so they’re for demos rather than strict enforcement.
+- With the Supabase database connected (below), plans, trials, usage and invoices are stored in Postgres and **enforced by the server**. Without it they are kept in the browser, for demos.
+- Test mode means any signed-in user can “upgrade” with a test card. Connect a real payment processor before charging people.
 
 ## Accounts without setup
 With no Supabase keys, login and signup still work using **demo accounts saved in the browser** (passwords are hashed with PBKDF2). Each browser has its own accounts, and reset-password emails aren’t available. Add Supabase (below) for real accounts that work on every device.
 
-## Accounts: login & signup (free, Supabase)
-Rankora uses Supabase Auth for sign-up, log-in, email confirmation and password reset. Without keys the app runs in guest mode (no login).
+## Database, accounts & real-time (free, Supabase)
+With Supabase connected, Rankora stores **users, 3-day trials, plans, daily usage, invoices and each workspace** (saved keywords, audits, rank tracker, tasks) in Postgres. The API counts usage in the database before running a tool, so limits can't be bypassed from the browser. Every open tab updates live through Supabase Realtime: usage bars, plan changes and workspace data stay in sync across devices.
 
 1. Create a free project at supabase.com (no credit card).
-2. **Project Settings → API**: copy the **Project URL** and the **anon / publishable key**.
+2. **SQL Editor → New query**: paste all of [`supabase/schema.sql`](supabase/schema.sql) and **Run**. It creates the tables, row-level security, the sign-up trigger that starts each trial, the usage counter and the Realtime publication. It's safe to run again, and it also creates profiles for users who already signed up.
 3. **Authentication → URL Configuration**: set **Site URL** to your live address (e.g. `https://rankora-weld.vercel.app`) and add `https://rankora-weld.vercel.app/**` and `http://localhost:5173/**` to **Redirect URLs**.
-4. In Vercel → Project → Settings → **Environment Variables** add `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`, then **Redeploy** (these are read at build time). Locally, put them in `.env`.
-5. Optional Google button: enable Google under **Authentication → Providers**, then add `VITE_SUPABASE_GOOGLE=1` and redeploy.
+4. **Project Settings → API Keys** (or **API**): copy the **Project URL**, the **publishable / anon** key and the **secret / service_role** key.
+5. Vercel → Project → Settings → **Environment Variables**, then **Redeploy**:
 
-When accounts are on, `/app` requires sign-in, and each account's audits, keywords and drafts are kept separately in the browser. Supabase's built-in email sender is rate-limited; for many users, connect your own SMTP under Authentication → Emails.
+   | Name | Value | Notes |
+   | --- | --- | --- |
+   | `VITE_SUPABASE_URL` | Project URL | browser, read at build time |
+   | `VITE_SUPABASE_PUBLISHABLE_KEY` | publishable / anon key | browser; `VITE_SUPABASE_ANON_KEY` also works |
+   | `SUPABASE_URL` | Project URL | server |
+   | `SUPABASE_SECRET_KEY` | secret / service_role key | **server only — never expose it** (`SUPABASE_SERVICE_ROLE_KEY` also works) |
+
+6. Open `/api/health`: it should show `"db":true`.
+7. Optional Google button: enable Google under **Authentication → Providers**, then add `VITE_SUPABASE_GOOGLE=1` and redeploy.
+
+See everyone live in **Table Editor**: `profiles` (plan, trial end), `usage` (per user, per day, per tool), `invoices`, `workspaces`. To give someone Pro by hand, edit their `plan` in `profiles`; their open app updates immediately. Usage resets at midnight UTC.
+
+If only the `VITE_` keys are set, accounts work but plans and usage stay in the browser. Supabase's built-in email sender is rate-limited; for many users, connect your own SMTP under Authentication → Emails.
 
 ## PageSpeed API key (free)
 1. Open Google Cloud Console → create a project → APIs & Services → Library → enable **PageSpeed Insights API**.

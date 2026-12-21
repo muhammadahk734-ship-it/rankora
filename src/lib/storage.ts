@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import type { AuditResult } from './api'
+import type { RealtimeChannel } from '@supabase/supabase-js'
+import { channelName, supabase, whenDbKnown } from './supabase'
 
 export interface AuditRecord { id: string; url: string; host: string; score: number; at: string; result: AuditResult }
 export interface SavedKeyword { keyword: string; interest: number; difficulty: number; intent: string; savedAt: string }
@@ -20,10 +22,54 @@ function load(): State {
 }
 let state: State = load()
 const subs = new Set<() => void>()
-function set(next: Partial<State>) {
+function set(next: Partial<State>, fromRemote = false) {
   state = { ...state, ...next }
   try { localStorage.setItem(KEY, JSON.stringify(state)) } catch { /* quota: drop oldest */ state.audits = state.audits.slice(0, 10) }
   subs.forEach((f) => f())
+  if (!fromRemote) schedulePush()
+}
+
+/* ---------- Database sync (database mode): one `workspaces` row per user, live across devices ---------- */
+
+let syncUser: string | null = null
+let ready = false            // remote copy loaded; pushes wait for this so we never overwrite newer data
+let channel: RealtimeChannel | null = null
+let timer: ReturnType<typeof setTimeout> | null = null
+const myRevs = new Set<string>()
+
+function schedulePush() {
+  if (!supabase || !syncUser || !ready) return
+  if (timer) clearTimeout(timer)
+  timer = setTimeout(push, 800)
+}
+async function push() {
+  if (!supabase || !syncUser) return
+  const rev = crypto.randomUUID()
+  myRevs.add(rev)
+  if (myRevs.size > 50) myRevs.delete(myRevs.values().next().value as string)
+  await supabase.from('workspaces').upsert({ user_id: syncUser, data: state, rev })
+}
+async function pull(uid: string, adoptOnly = false) {
+  const { data, error } = await supabase!.from('workspaces').select('data, rev').eq('user_id', uid).maybeSingle()
+  if (error || syncUser !== uid) return
+  if (data?.data && Object.keys(data.data).length) set({ ...empty, ...(data.data as Partial<State>) }, true)
+  else if (!adoptOnly) { ready = true; await push() } // first sign-in: move this browser's data into the account
+  ready = true
+}
+async function startSync(uid: string) {
+  if (!supabase || !(await whenDbKnown()) || syncUser !== uid) return
+  await pull(uid)
+  channel = supabase.channel(channelName(`workspace:${uid}`))
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'workspaces', filter: `user_id=eq.${uid}` }, (p: any) => {
+      if (p.new?.rev && myRevs.has(p.new.rev)) return // our own write coming back
+      pull(uid, true)
+    })
+    .subscribe()
+}
+function stopSync() {
+  if (timer) { clearTimeout(timer); timer = null; if (syncUser && ready) push() }
+  if (channel && supabase) supabase.removeChannel(channel)
+  channel = null; syncUser = null; ready = false
 }
 
 export const store = {
@@ -31,9 +77,11 @@ export const store = {
   setUser(id: string | null) {
     const next = id ? `${BASE}:u:${id}` : BASE
     if (next === KEY) return
+    stopSync()
     KEY = next
     state = load()
     subs.forEach((f) => f())
+    if (id && supabase) { syncUser = id; startSync(id) }
   },
   addAudit(result: AuditResult) {
     const host = new URL(result.finalUrl).hostname

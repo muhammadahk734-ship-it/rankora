@@ -184,6 +184,7 @@ export default function RankTracker() {
       setTops((t) => ({ ...t, [keyword]: r.top }))
       return 'ok'
     } catch (e: any) {
+      if (e.code === 'limit') { setLimited(true); return 'limit' }
       setError(`“${keyword}”: ${e.message}`)
       return /SERPER|credits|unavailable|rate-limiting|Too many requests|Rankora server/i.test(e.message) ? 'fatal' : 'error'
     } finally { setBusy(null) }

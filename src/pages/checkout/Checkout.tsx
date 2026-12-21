@@ -5,7 +5,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { CreditCard3D, brandName, detectBrand, formatCardNumber } from '../../components/CreditCard3D'
 import { Logo } from '../../components/Logo'
 import { useAuth, type Billing, type PlanId } from '../../lib/auth'
-import { PLANS, addInvoice, chargeFor, priceFor, usePlan, type Invoice } from '../../lib/plan'
+import { PLANS, chargeFor, priceFor, usePlan, type Invoice } from '../../lib/plan'
 
 const CheckoutScene = lazy(() => import('../../components/CheckoutScene'))
 
@@ -45,7 +45,7 @@ const STEPS = ['Checking card details', 'Authorizing payment', 'Activating your 
 export default function Checkout() {
   const [params, setParams] = useSearchParams()
   const nav = useNavigate()
-  const { user, setPlan } = useAuth()
+  const { user, upgrade } = useAuth()
   const p = usePlan()
   const plan: PlanId = params.get('plan') === 'agency' ? 'agency' : 'pro'
   const billing: Billing = params.get('billing') === 'monthly' ? 'monthly' : 'yearly'
@@ -97,8 +97,12 @@ export default function Checkout() {
         return setError(outcome === 'declined' ? 'Your card was declined. Try a different card.' : 'Your card has insufficient funds. Try a different card.')
       }
     }
-    await setPlan(plan, billing)
-    setDone(addInvoice(user!.id, { plan, billing, amount: total, brand: brandName[brand], last4: digits.slice(-4) }))
+    try {
+      setDone(await upgrade({ plan, billing, amount: total, brand: brandName[brand], last4: digits.slice(-4) }))
+    } catch (err: any) {
+      setStep(-1)
+      return setError(err.message || 'Couldn’t activate your plan. Nothing was charged — try again.')
+    }
     setStep(-1)
     setNumber(''); setCvc('')
   }

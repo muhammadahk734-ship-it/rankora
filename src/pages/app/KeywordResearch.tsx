@@ -53,7 +53,7 @@ export default function KeywordResearch() {
       plan.consume('keywords')
       setHidden(Math.max(0, r.ideas.length - plan.ideas))
       setData({ ...r, ideas: r.ideas.slice(0, plan.ideas) }); setParams({ q: seed }, { replace: true })
-    } catch (e: any) { setError(e.message) } finally { setLoading(false) }
+    } catch (e: any) { if (e.code === 'limit') setLimited(true); else setError(e.message) } finally { setLoading(false) }
   }
   const ran = useRef(false)
   useEffect(() => { if (!ran.current && params.get('q')) { ran.current = true; run(params.get('q')!) } }, []) // eslint-disable-line react-hooks/exhaustive-deps

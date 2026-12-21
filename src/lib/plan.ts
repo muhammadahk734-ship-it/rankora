@@ -1,78 +1,75 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
-import { useAuth, type Billing, type PlanId } from './auth'
-
-export type Feature = 'audits' | 'keywords' | 'pagespeed' | 'ranks'
-
-export const TRIAL_DAYS = 3
+import { useAuth, type PlanId } from './auth'
+import { channelName, dbMode, supabase, useDbMode } from './supabase'
+import { PLANS, TRIAL_DAYS, usageDay, type Feature } from '../../server/plans'
+export { PLANS, FEATURES, TRIAL_DAYS, priceFor, chargeFor, effectivePlan, usageDay, type Feature } from '../../server/plans'
 const DAY = 86_400_000
 
-export const PLANS: Record<PlanId, { name: string; price: number; tagline: string; limits: Record<Feature, number>; ideas: number; features: string[] }> = {
-  free: {
-    name: 'Starter', price: 0, tagline: 'For trying Rankora on your own site.',
-    limits: { audits: 3, keywords: 5, pagespeed: 0, ranks: 10 }, ideas: 50,
-    features: ['3 site audits / day', '5 keyword searches / day', '10 rank checks / day', '50 keyword ideas / search', 'Content optimizer & SERP preview'],
-  },
-  pro: {
-    name: 'Pro', price: 29, tagline: 'For marketers and growing businesses.',
-    limits: { audits: 100, keywords: 200, pagespeed: 50, ranks: 300 }, ideas: 250,
-    features: ['100 site audits / day', '200 keyword searches / day', '300 rank checks / day', '250 keyword ideas / search', 'Google PageSpeed & Core Web Vitals', 'Exports & audit history', 'Priority support'],
-  },
-  agency: {
-    name: 'Agency', price: 89, tagline: 'For teams managing many clients.',
-    limits: { audits: 500, keywords: 1000, pagespeed: 200, ranks: 1500 }, ideas: 250,
-    features: ['Everything in Pro', '500 site audits / day', '1,000 keyword searches / day', '200 PageSpeed tests / day', 'Client workspaces', 'White-label reports'],
-  },
-}
-
-export const FEATURES: Record<Feature, { label: string; unit: string }> = {
-  audits: { label: 'Site audits', unit: 'audits' },
-  keywords: { label: 'Keyword searches', unit: 'searches' },
-  pagespeed: { label: 'PageSpeed tests', unit: 'tests' },
-  ranks: { label: 'Rank checks', unit: 'rank checks' },
-}
-
-export const priceFor = (plan: PlanId, billing: Billing) => (billing === 'yearly' ? Math.round(PLANS[plan].price * 0.8) : PLANS[plan].price)
-/** Amount charged today: one month, or twelve discounted months up front. */
-export const chargeFor = (plan: PlanId, billing: Billing) => (billing === 'yearly' ? priceFor(plan, 'yearly') * 12 : PLANS[plan].price)
-
-/* ---------------- Daily usage (per account, per browser) ---------------- */
+/* ---------------- Daily usage ----------------
+ * Database mode: counters live in the `usage` table. The server counts each call; the app reads the rows and
+ * follows live changes, so every tab and device shows the same numbers.
+ * Otherwise: counted in this browser.
+ * Either way the day resets at midnight UTC. */
 
 type Usage = { day: string } & Record<Feature, number>
-const today = () => new Date().toLocaleDateString('en-CA')
-const blank = (): Usage => ({ day: today(), audits: 0, keywords: 0, pagespeed: 0, ranks: 0 })
+const blank = (): Usage => ({ day: usageDay(), audits: 0, keywords: 0, pagespeed: 0, ranks: 0 })
 const subs = new Set<() => void>()
 const cache = new Map<string, Usage>()
+const emit = () => subs.forEach((s) => s())
 
 function readUsage(uid: string): Usage {
   const c = cache.get(uid)
-  if (c && c.day === today()) return c
+  if (c && c.day === usageDay()) return c
   let u = blank()
-  try {
-    const raw = JSON.parse(localStorage.getItem(`rankora:usage:${uid}`) || 'null')
-    if (raw?.day === today()) u = { ...blank(), ...raw }
-  } catch { /* ignore */ }
+  if (!dbMode()) {
+    try {
+      const raw = JSON.parse(localStorage.getItem(`rankora:usage:${uid}`) || 'null')
+      if (raw?.day === usageDay()) u = { ...blank(), ...raw }
+    } catch { /* ignore */ }
+  }
   cache.set(uid, u)
   return u
 }
+
+async function fetchRemote(uid: string) {
+  if (!supabase) return
+  const { data } = await supabase.from('usage').select('feature, count').eq('user_id', uid).eq('day', usageDay())
+  const u = blank()
+  for (const r of data ?? []) if (r.feature in u) (u as any)[r.feature] = r.count
+  cache.set(uid, u)
+  emit()
+}
+
 function bump(uid: string, f: Feature) {
+  if (dbMode()) {
+    // The server already counted it; show it straight away, then confirm from the database.
+    const u = readUsage(uid)
+    cache.set(uid, { ...u, [f]: u[f] + 1 })
+    emit()
+    setTimeout(() => fetchRemote(uid), 400)
+    return
+  }
   const u = { ...readUsage(uid), [f]: readUsage(uid)[f] + 1 }
   cache.set(uid, u)
   try { localStorage.setItem(`rankora:usage:${uid}`, JSON.stringify(u)) } catch { /* ignore */ }
-  subs.forEach((s) => s())
+  emit()
 }
 
-/* ---------------- Invoices (test-mode receipts) ---------------- */
+/** Database mode: load today's counters and follow live changes for this user. */
+function useRemoteUsage(uid: string | undefined) {
+  const db = useDbMode()
+  useEffect(() => {
+    if (!db || !uid || !supabase) return
+    cache.delete(uid)
+    fetchRemote(uid)
+    const ch = supabase.channel(channelName(`usage:${uid}`))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'usage', filter: `user_id=eq.${uid}` }, () => { fetchRemote(uid) })
+      .subscribe()
+    return () => { supabase!.removeChannel(ch) }
+  }, [db, uid])
+}
 
-export interface Invoice { id: string; plan: PlanId; billing: Billing; amount: number; brand: string; last4: string; at: string }
-const invKey = (uid: string) => `rankora:invoices:${uid}`
-export function listInvoices(uid: string): Invoice[] {
-  try { return JSON.parse(localStorage.getItem(invKey(uid)) || '[]') } catch { return [] }
-}
-export function addInvoice(uid: string, inv: Omit<Invoice, 'id' | 'at'>): Invoice {
-  const full: Invoice = { ...inv, id: `RK-${Date.now().toString(36).toUpperCase()}`, at: new Date().toISOString() }
-  try { localStorage.setItem(invKey(uid), JSON.stringify([full, ...listInvoices(uid)].slice(0, 50))) } catch { /* ignore */ }
-  return full
-}
+export { listInvoices, addInvoice, useInvoices, type Invoice } from './invoices'
 
 /* ---------------- Hook ---------------- */
 
@@ -92,15 +89,16 @@ export function usePlan() {
   const { user } = useAuth()
   const now = useNow()
   const uid = user?.id ?? 'anon'
+  useRemoteUsage(user?.id)
   const usage = useSyncExternalStore((cb) => { subs.add(cb); return () => subs.delete(cb) }, () => readUsage(uid))
 
-  const created = user ? new Date(user.createdAt).getTime() : now
-  const trialEndsAt = created + TRIAL_DAYS * DAY
+  const trialEndsAt = user ? new Date(user.trialEndsAt).getTime() : now
+  const created = trialEndsAt - TRIAL_DAYS * DAY
   const paid = user?.plan && user.plan !== 'free' ? user.plan : null
   const inTrial = !paid && now < trialEndsAt
   const effective: PlanId = paid ?? (inTrial ? 'pro' : 'free')
   const limits = PLANS[effective].limits
-  const midnight = new Date(); midnight.setHours(24, 0, 0, 0)
+  const midnight = new Date(); midnight.setUTCHours(24, 0, 0, 0)
 
   return {
     paid,

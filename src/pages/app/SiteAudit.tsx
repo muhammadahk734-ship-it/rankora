@@ -221,7 +221,8 @@ export default function SiteAudit() {
       store.addAudit(r)
       setParams({ url: target }, { replace: true })
     } catch (e: any) {
-      setError(e.message)
+      if (e.code === 'limit') setLimited(true)
+      else setError(e.message)
     } finally {
       setLoading(false)
     }

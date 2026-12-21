@@ -1,28 +1,26 @@
-import { createClient, type SupabaseClient, type User as SbUser } from '@supabase/supabase-js'
+import type { User as SbUser } from '@supabase/supabase-js'
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { STATIC } from './api'
 import { store } from './storage'
+import { AUTH_MODE, authHeaders, channelName, supabase, whenDbKnown } from './supabase'
+import type { Billing, PlanId } from '../../server/plans'
+import { addInvoice, type Invoice } from './invoices'
 
-const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
-const key = (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY) as string | undefined
-
+export { AUTH_MODE, supabase }
+export type { Billing, PlanId }
 /**
- * 'supabase': real accounts (email confirmation, reset emails, works on every device).
- * 'local': built-in demo accounts saved in this browser, used when no Supabase keys are set.
+ * AUTH_MODE 'supabase': real accounts (email confirmation, reset emails, every device).
+ * AUTH_MODE 'local': demo accounts saved in this browser, used when no Supabase keys are set.
  */
-export const AUTH_MODE: 'supabase' | 'local' = url && key && !STATIC ? 'supabase' : 'local'
 export const GOOGLE_ENABLED = AUTH_MODE === 'supabase' && import.meta.env.VITE_SUPABASE_GOOGLE === '1'
-
-export const supabase: SupabaseClient | null = AUTH_MODE === 'supabase' ? createClient(url!, key!, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }) : null
-
-export type PlanId = 'free' | 'pro' | 'agency'
-export type Billing = 'monthly' | 'yearly'
+const TRIAL_MS = 3 * 86_400_000
 
 export interface AppUser {
   id: string
   email: string
   name: string
   createdAt: string
+  /** End of the free Pro trial (3 days after signup) */
+  trialEndsAt: string
   plan: PlanId
   billing?: Billing
   planSince?: string
@@ -38,6 +36,8 @@ interface AuthState {
   signInWithGoogle(next?: string): Promise<void>
   sendReset(email: string): Promise<void>
   updatePassword(password: string): Promise<void>
+  /** Test-mode upgrade: activates the plan and records a receipt. */
+  upgrade(o: { plan: Exclude<PlanId, 'free'>; billing: Billing; amount: number; brand: string; last4: string }): Promise<Invoice>
   setPlan(plan: PlanId, billing?: Billing): Promise<void>
   signOut(): Promise<void>
 }
@@ -57,6 +57,7 @@ function friendly(e: any): Error {
   return new Error(m)
 }
 
+/** Account from the auth session; plan fields come from user_metadata until the profiles row loads. */
 function fromSupabase(u: SbUser): AppUser {
   const md = u.user_metadata || {}
   return {
@@ -64,10 +65,23 @@ function fromSupabase(u: SbUser): AppUser {
     email: u.email || '',
     name: (md.full_name || md.name || '') as string,
     createdAt: u.created_at,
+    trialEndsAt: new Date(new Date(u.created_at).getTime() + TRIAL_MS).toISOString(),
     plan: (['pro', 'agency'].includes(md.plan) ? md.plan : 'free') as PlanId,
     billing: md.billing,
     planSince: md.planSince,
   }
+}
+
+interface ProfileRow { full_name: string; plan: PlanId; billing: Billing | null; plan_since: string | null; trial_ends_at: string }
+const withProfile = (u: AppUser, p: ProfileRow): AppUser => ({
+  ...u, name: p.full_name || u.name, plan: p.plan, billing: p.billing ?? undefined, planSince: p.plan_since ?? undefined, trialEndsAt: p.trial_ends_at,
+})
+
+async function postJSON<T>(path: string, body: unknown): Promise<T> {
+  const r = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json', ...(await authHeaders()) }, body: JSON.stringify(body) })
+  const data = await r.json().catch(() => null)
+  if (!r.ok) throw new Error(data?.error || `Request failed (${r.status})`)
+  return data as T
 }
 
 /* ---------------- Local (browser) accounts ---------------- */
@@ -78,7 +92,7 @@ const SES_KEY = 'rankora:session'
 
 const readAccounts = (): LocalAccount[] => { try { return JSON.parse(localStorage.getItem(ACC_KEY) || '[]') } catch { return [] } }
 const writeAccounts = (a: LocalAccount[]) => localStorage.setItem(ACC_KEY, JSON.stringify(a))
-const toUser = ({ salt: _s, hash: _h, ...u }: LocalAccount): AppUser => u
+const toUser = ({ salt: _s, hash: _h, ...u }: LocalAccount): AppUser => ({ ...u, trialEndsAt: u.trialEndsAt || new Date(new Date(u.createdAt).getTime() + TRIAL_MS).toISOString() })
 const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('')
 
 async function hashPassword(password: string, salt: string) {
@@ -114,22 +128,66 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(AUTH_MODE === 'local')
   const [recovering, setRecovering] = useState(false)
 
+  const [db, setDb] = useState(false)
   const setUser = (u: AppUser | null) => { store.setUser(u?.id ?? null); setUserState(u) }
+  const uid = user?.id
 
   useEffect(() => {
     if (!supabase) return
+    whenDbKnown().then(setDb)
     supabase.auth.getSession().then(({ data }) => {
       setUser(data.session ? fromSupabase(data.session.user) : null)
       setReady(true)
     })
     const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
-      setUser(s ? fromSupabase(s.user) : null)
+      // Keep plan fields already loaded from the profiles table when the token refreshes
+      setUserState((prev) => {
+        const next = s ? fromSupabase(s.user) : null
+        store.setUser(next?.id ?? null)
+        return next && prev?.id === next.id ? { ...next, plan: prev.plan, billing: prev.billing, planSince: prev.planSince, trialEndsAt: prev.trialEndsAt, name: prev.name || next.name } : next
+      })
       if (event === 'PASSWORD_RECOVERY') setRecovering(true)
     })
     return () => sub.subscription.unsubscribe()
   }, [])
 
-  const value = useMemo<AuthState>(() => ({
+  // Database mode: load the profile row (plan, trial) and follow live changes, e.g. an upgrade on another device.
+  useEffect(() => {
+    if (!supabase || !db || !uid) return
+    let live = true
+    const load = async () => {
+      const { data } = await supabase!.from('profiles').select('full_name, plan, billing, plan_since, trial_ends_at').eq('id', uid).maybeSingle()
+      if (live && data) setUserState((u) => (u && u.id === uid ? withProfile(u, data as ProfileRow) : u))
+    }
+    load()
+    const ch = supabase.channel(channelName(`profile:${uid}`))
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'profiles', filter: `id=eq.${uid}` }, (p) => {
+        if (p.new && 'plan' in p.new) setUserState((u) => (u && u.id === uid ? withProfile(u, p.new as ProfileRow) : u))
+      })
+      .subscribe()
+    return () => { live = false; supabase!.removeChannel(ch) }
+  }, [db, uid])
+
+  const value = useMemo<AuthState>(() => {
+  const setPlan = async (plan: PlanId, billing?: Billing) => {
+    if (!user) throw new Error('Log in first.')
+    const patch = { plan, billing: plan === 'free' ? undefined : billing, planSince: plan === 'free' ? undefined : new Date().toISOString() }
+    if (supabase && db) {
+      if (plan !== 'free') throw new Error('Use checkout to upgrade.')
+      await postJSON('/api/billing/cancel', {})
+      setUserState((u) => (u ? { ...u, plan: 'free', billing: undefined, planSince: undefined } : u))
+      return
+    }
+    if (supabase) {
+      const { data, error } = await supabase.auth.updateUser({ data: patch })
+      if (error) throw friendly(error)
+      if (data.user) setUser(fromSupabase(data.user))
+      return
+    }
+    writeAccounts(readAccounts().map((a) => (a.id === user.id ? { ...a, ...patch } : a)))
+    setUser({ ...user, ...patch })
+  }
+  return {
     ready, user, recovering,
     async signIn(email, password) {
       if (supabase) {
@@ -157,7 +215,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const mail = email.trim().toLowerCase()
       if (accounts.some((a) => a.email === mail)) throw new Error('An account with this email already exists. Try logging in.')
       const salt = crypto.randomUUID()
-      const acc: LocalAccount = { id: crypto.randomUUID(), email: mail, name: name.trim(), createdAt: new Date().toISOString(), plan: 'free', salt, hash: await hashPassword(password, salt) }
+      const now = new Date()
+      const acc: LocalAccount = { id: crypto.randomUUID(), email: mail, name: name.trim(), createdAt: now.toISOString(), trialEndsAt: new Date(now.getTime() + TRIAL_MS).toISOString(), plan: 'free', salt, hash: await hashPassword(password, salt) }
       writeAccounts([...accounts, acc])
       localStorage.setItem(SES_KEY, acc.id)
       setUser(toUser(acc))
@@ -185,23 +244,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       setRecovering(false)
     },
-    async setPlan(plan, billing) {
+    async upgrade({ plan, billing, amount, brand, last4 }) {
       if (!user) throw new Error('Log in first.')
-      const patch = { plan, billing: plan === 'free' ? undefined : billing, planSince: plan === 'free' ? undefined : new Date().toISOString() }
-      if (supabase) {
-        const { data, error } = await supabase.auth.updateUser({ data: patch })
-        if (error) throw friendly(error)
-        if (data.user) setUser(fromSupabase(data.user))
-        return
+      if (supabase && db) {
+        const { invoice } = await postJSON<{ invoice: any }>('/api/billing/checkout', { plan, billing, brand, last4 })
+        setUserState((u) => (u ? { ...u, plan, billing, planSince: new Date().toISOString() } : u))
+        return { id: invoice.id, plan: invoice.plan, billing: invoice.billing, amount: Number(invoice.amount), brand: invoice.brand, last4: invoice.last4, at: invoice.created_at }
       }
-      writeAccounts(readAccounts().map((a) => (a.id === user.id ? { ...a, ...patch } : a)))
-      setUser({ ...user, ...patch })
+      await setPlan(plan, billing)
+      return addInvoice(user.id, { plan, billing, amount, brand, last4 })
     },
+    setPlan,
     async signOut() {
       if (supabase) await supabase.auth.signOut()
       else { localStorage.removeItem(SES_KEY); setUser(null) }
     },
-  }), [ready, user, recovering])
+  }
+  }, [ready, user, recovering, db])
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

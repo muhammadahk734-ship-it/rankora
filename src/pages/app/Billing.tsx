@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { UsageBar } from '../../components/PlanUI'
 import { useAuth, type Billing as BillingCycle, type PlanId } from '../../lib/auth'
-import { FEATURES, PLANS, TRIAL_DAYS, formatLeft, listInvoices, priceFor, usePlan, type Feature } from '../../lib/plan'
+import { FEATURES, PLANS, TRIAL_DAYS, formatLeft, priceFor, useInvoices, usePlan, type Feature } from '../../lib/plan'
 import { PageHeader } from './AppLayout'
 
 export default function Billing() {
@@ -12,7 +12,7 @@ export default function Billing() {
   const p = usePlan()
   const [cycle, setCycle] = useState<BillingCycle>(user?.billing ?? 'yearly')
   const [confirmCancel, setConfirmCancel] = useState(false)
-  const invoices = user ? listInvoices(user.id) : []
+  const invoices = useInvoices(user?.id)
   const renews = user?.planSince ? new Date(new Date(user.planSince).getTime() + (user.billing === 'yearly' ? 365 : 30) * 86_400_000) : null
 
   return (

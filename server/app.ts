@@ -3,6 +3,8 @@ import { auditUrl } from './audit.js'
 import { researchKeywords } from './keywords.js'
 import { runPageSpeed } from './pagespeed.js'
 import { checkRank } from './rank.js'
+import { DB_ENABLED, admin, getProfile, invoiceId, meter, refund, requireUser } from './db.js'
+import { chargeFor, type Billing, type PlanId } from './plans.js'
 
 // Load .env (PAGESPEED_API_KEY, PORT…) when present — Node 21.7+
 try { process.loadEnvFile() } catch { /* no .env file */ }
@@ -24,45 +26,77 @@ app.use('/api', (req, res, next) => {
   next()
 })
 
-app.get('/api/health', (_req, res) => res.json({ ok: true, version: '1.2.0', pagespeedKey: Boolean(process.env.PAGESPEED_API_KEY), rankSource: process.env.SERPER_API_KEY ? 'google' : 'duckduckgo' }))
+app.get('/api/health', (_req, res) => res.json({ ok: true, version: '1.2.0', pagespeedKey: Boolean(process.env.PAGESPEED_API_KEY), rankSource: process.env.SERPER_API_KEY ? 'google' : 'duckduckgo', db: DB_ENABLED }))
 
-app.post('/api/audit', async (req, res) => {
+app.post('/api/audit', (req, res, next) => (String(req.body?.url || '') ? next() : res.status(400).json({ error: 'Enter a URL to audit' })), meter('audits'), async (req, res) => {
   const url = String(req.body?.url || '')
-  if (!url) return res.status(400).json({ error: 'Enter a URL to audit' })
   try {
     res.json(await auditUrl(url))
   } catch (e: any) {
+    await refund(req)
     const msg = e?.name === 'AbortError' ? 'The site took too long to respond (15s timeout).' : e?.message || 'Could not fetch that URL'
     res.status(422).json({ error: msg })
   }
 })
 
-app.get('/api/keywords', async (req, res) => {
+app.get('/api/keywords', (req, res, next) => (String(req.query.q || '').trim() ? next() : res.status(400).json({ error: 'Enter a seed keyword' })), meter('keywords'), async (req, res) => {
   try {
     res.json(await researchKeywords(String(req.query.q || ''), String(req.query.hl || 'en'), String(req.query.gl || 'us')))
   } catch (e: any) {
+    await refund(req)
     res.status(422).json({ error: e?.message || 'Keyword research failed' })
   }
 })
 
-app.get('/api/pagespeed', async (req, res) => {
+app.get('/api/pagespeed', (req, res, next) => (String(req.query.url || '') ? next() : res.status(400).json({ error: 'Enter a URL to test' })), meter('pagespeed'), async (req, res) => {
   const url = String(req.query.url || '')
   const strategy = req.query.strategy === 'desktop' ? 'desktop' : 'mobile'
-  if (!url) return res.status(400).json({ error: 'Enter a URL to test' })
   try {
     res.json(await runPageSpeed(url, strategy))
   } catch (e: any) {
+    await refund(req)
     res.status(422).json({ error: e?.message || 'PageSpeed test failed' })
   }
 })
 
-app.get('/api/rank', async (req, res) => {
+app.get('/api/rank', (req, res, next) => (String(req.query.q || '').trim() && String(req.query.domain || '').trim() ? next() : res.status(400).json({ error: 'Enter a keyword and your domain' })), meter('ranks'), async (req, res) => {
   try {
     res.json(await checkRank(String(req.query.q || ''), String(req.query.domain || ''), String(req.query.gl || 'us'), String(req.query.hl || 'en')))
   } catch (e: any) {
+    await refund(req)
     const msg = e?.name === 'TimeoutError' || e?.name === 'AbortError' ? 'The search source took too long to answer. Try again.' : e?.message || 'Rank check failed'
     res.status(422).json({ error: msg })
   }
+})
+
+/* ---------- Billing (TEST MODE: no payment processor; the browser only accepts public test cards) ---------- */
+
+app.post('/api/billing/checkout', requireUser, async (req, res) => {
+  if (!DB_ENABLED) return res.status(501).json({ error: 'The database isn’t connected on this server.' })
+  const plan = req.body?.plan as PlanId
+  const billing = req.body?.billing as Billing
+  if (!['pro', 'agency'].includes(plan) || !['monthly', 'yearly'].includes(billing)) return res.status(400).json({ error: 'Choose a plan and billing period.' })
+  const brand = String(req.body?.brand || 'Card').slice(0, 20)
+  const last4 = String(req.body?.last4 || '').replace(/\D/g, '').slice(-4)
+  try {
+    await getProfile(req.userId!)
+    const now = new Date().toISOString()
+    const { error } = await admin!.from('profiles').update({ plan, billing, plan_since: now }).eq('id', req.userId!)
+    if (error) throw error
+    const invoice = { id: invoiceId(), user_id: req.userId!, plan, billing, amount: chargeFor(plan, billing), brand, last4, test_mode: true }
+    const { data, error: e2 } = await admin!.from('invoices').insert(invoice).select('*').single()
+    if (e2) throw e2
+    res.json({ invoice: data })
+  } catch {
+    res.status(503).json({ error: 'Couldn’t activate your plan right now. Nothing was charged — try again.' })
+  }
+})
+
+app.post('/api/billing/cancel', requireUser, async (req, res) => {
+  if (!DB_ENABLED) return res.status(501).json({ error: 'The database isn’t connected on this server.' })
+  const { error } = await admin!.from('profiles').update({ plan: 'free', billing: null, plan_since: null }).eq('id', req.userId!)
+  if (error) return res.status(503).json({ error: 'Couldn’t change your plan right now.' })
+  res.json({ ok: true })
 })
 
 export default app

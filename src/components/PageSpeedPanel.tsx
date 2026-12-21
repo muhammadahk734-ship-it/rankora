@@ -41,7 +41,7 @@ export function PageSpeedPanel({ url }: { url: string }) {
       const r = await api.pagespeed(url, st)
       if (id === req.current) { plan.consume('pagespeed'); setData((d) => ({ ...d, [st]: r })) }
     } catch (e: any) {
-      if (id === req.current) setError(e.message)
+      if (id === req.current) { if (e.code === 'limit') setLimited(true); else setError(e.message) }
     } finally {
       if (id === req.current) setLoading(false)
     }
