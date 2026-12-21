@@ -9,11 +9,12 @@ export interface DraftRecord { id: string; title: string; keyword: string; score
 export interface RankPoint { at: string; pos: number | null; url: string | null; source: string; depth: number }
 export interface TrackedKeyword { keyword: string; addedAt: string; history: RankPoint[] }
 export interface RankProject { domain: string; gl: string; keywords: TrackedKeyword[] }
+export interface AiReportRecord { id: string; title: string; kind: string; text: string; at: string }
 export interface TaskRecord { id: string; text: string; done: boolean; source?: string; at: string }
 
-interface State { audits: AuditRecord[]; keywords: SavedKeyword[]; drafts: DraftRecord[]; tasks: TaskRecord[]; rank: RankProject }
+interface State { audits: AuditRecord[]; keywords: SavedKeyword[]; drafts: DraftRecord[]; tasks: TaskRecord[]; rank: RankProject; aiReports: AiReportRecord[] }
 const BASE = 'rankora:v1'
-const empty: State = { audits: [], keywords: [], drafts: [], tasks: [], rank: { domain: '', gl: 'us', keywords: [] } }
+const empty: State = { audits: [], keywords: [], drafts: [], tasks: [], rank: { domain: '', gl: 'us', keywords: [] }, aiReports: [] }
 /** Guests keep the original key; each signed-in account gets its own. */
 let KEY = BASE
 
@@ -115,6 +116,12 @@ export const store = {
   addRankPoint(keyword: string, p: RankPoint) {
     set({ rank: { ...state.rank, keywords: state.rank.keywords.map((k) => (k.keyword === keyword ? { ...k, history: [...k.history, p].slice(-90) } : k)) } })
   },
+  saveAiReport(r: Omit<AiReportRecord, 'id' | 'at'>) {
+    const rec = { ...r, id: crypto.randomUUID(), at: new Date().toISOString() }
+    set({ aiReports: [rec, ...(state.aiReports || [])].slice(0, 25) })
+    return rec
+  },
+  removeAiReport(id: string) { set({ aiReports: (state.aiReports || []).filter((r) => r.id !== id) }) },
   clearAll() { set(empty) },
 }
 

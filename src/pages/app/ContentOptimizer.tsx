@@ -4,6 +4,7 @@ import { analyzeContent } from '../../lib/text'
 import { store } from '../../lib/storage'
 import { Meter, ScoreRing } from '../../components/ui'
 import { PageHeader } from './AppLayout'
+import { AiCta } from '../../components/AiCta'
 
 const SAMPLE_TITLE = 'SEO Audit Checklist: 12 Steps to a Healthier Website'
 const SAMPLE = `An SEO audit is the fastest way to find out why a website is not ranking. In this guide, we walk through a practical SEO audit checklist you can finish in an afternoon.
@@ -55,6 +56,8 @@ export default function ContentOptimizer() {
           <button onClick={save} className="btn btn-primary btn-sm"><Save size={15} />{saved ? 'Saved to reports' : 'Save draft'}</button>
         </>}
       />
+      <AiCta className="mb-5" title="Need a better title or a full outline?" sub="AI writes click-worthy titles and meta descriptions from your draft, or a complete content brief for your keyword." label="Titles & meta with AI"
+        launch={{ tool: 'meta', title, keyword, content: text.slice(0, 8000) }} />
       <div className="grid gap-5 xl:grid-cols-[1fr_360px]">
         <div className="card-line overflow-hidden">
           <div className="grid gap-3 border-b border-mist p-4 md:grid-cols-[1fr_220px]">

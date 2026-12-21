@@ -14,6 +14,7 @@ const Reports = lazy(() => import('./pages/app/Reports'))
 const AuthPage = lazy(() => import('./pages/auth/Auth'))
 const RankTracker = lazy(() => import('./pages/app/RankTracker'))
 const Billing = lazy(() => import('./pages/app/Billing'))
+const AiAssistant = lazy(() => import('./pages/app/AiAssistant'))
 const Checkout = lazy(() => import('./pages/checkout/Checkout'))
 
 const page = (el: React.ReactNode) => <Suspense fallback={<div className="skeleton h-[60vh]" />}>{el}</Suspense>
@@ -67,6 +68,7 @@ const routes = ([
       { path: 'reports', element: page(<Reports />) },
       { path: 'rank', element: page(<RankTracker />) },
       { path: 'billing', element: page(<Billing />) },
+      { path: 'ai', element: page(<AiAssistant />) },
     ],
   },
   { path: '/checkout', element: <RequireAuth><Suspense fallback={<FullLoader />}><Checkout /></Suspense></RequireAuth> },

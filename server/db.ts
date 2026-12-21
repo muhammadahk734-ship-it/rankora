@@ -82,7 +82,8 @@ export function meter(feature: Feature) {
         req.metered = feature
         next()
       } catch (e: any) {
-        res.status(503).json({ error: e?.message?.includes('schema') ? e.message : 'Couldn’t check your usage right now. Try again in a moment.' })
+        const outdated = e?.code === '23514' || /usage_feature_check/.test(e?.message || '')
+        res.status(503).json({ error: outdated ? 'The database needs an update: run the latest supabase/schema.sql in the Supabase SQL Editor.' : e?.message?.includes('schema') ? e.message : 'Couldn’t check your usage right now. Try again in a moment.' })
       }
     })
   }

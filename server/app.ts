@@ -3,6 +3,7 @@ import { auditUrl } from './audit.js'
 import { researchKeywords } from './keywords.js'
 import { runPageSpeed } from './pagespeed.js'
 import { checkRank } from './rank.js'
+import { AI_ENABLED, AiError, streamAi, validate } from './ai.js'
 import { DB_ENABLED, admin, getProfile, invoiceId, meter, refund, requireUser } from './db.js'
 import { chargeFor, type Billing, type PlanId } from './plans.js'
 
@@ -26,7 +27,7 @@ app.use('/api', (req, res, next) => {
   next()
 })
 
-app.get('/api/health', (_req, res) => res.json({ ok: true, version: '1.2.0', pagespeedKey: Boolean(process.env.PAGESPEED_API_KEY), rankSource: process.env.SERPER_API_KEY ? 'google' : 'duckduckgo', db: DB_ENABLED }))
+app.get('/api/health', (_req, res) => res.json({ ok: true, version: '1.3.0', pagespeedKey: Boolean(process.env.PAGESPEED_API_KEY), rankSource: process.env.SERPER_API_KEY ? 'google' : 'duckduckgo', db: DB_ENABLED, ai: AI_ENABLED() }))
 
 app.post('/api/audit', (req, res, next) => (String(req.body?.url || '') ? next() : res.status(400).json({ error: 'Enter a URL to audit' })), meter('audits'), async (req, res) => {
   const url = String(req.body?.url || '')
@@ -66,6 +67,37 @@ app.get('/api/rank', (req, res, next) => (String(req.query.q || '').trim() && St
     await refund(req)
     const msg = e?.name === 'TimeoutError' || e?.name === 'AbortError' ? 'The search source took too long to answer. Try again.' : e?.message || 'Rank check failed'
     res.status(422).json({ error: msg })
+  }
+})
+
+/* ---------- AI (Google Gemini). Streams plain text; a mid-stream failure ends with "\n\n[[error]]message". ---------- */
+
+app.post('/api/ai', (req, res, next) => {
+  if (!AI_ENABLED()) return res.status(503).json({ error: 'AI isn’t set up yet. Add a free GEMINI_API_KEY in the server settings.', code: 'ai_off' })
+  const v = validate(req.body)
+  if (typeof v === 'string') return res.status(400).json({ error: v })
+  req.body = v
+  next()
+}, meter('ai'), async (req, res) => {
+  const ctrl = new AbortController()
+  res.on('close', () => { if (!res.writableEnded) ctrl.abort() })
+  let started = false
+  try {
+    for await (const chunk of streamAi(req.body, ctrl.signal)) {
+      if (!started) {
+        started = true
+        res.status(200).set({ 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-cache, no-transform', 'x-accel-buffering': 'no' })
+        res.flushHeaders()
+      }
+      res.write(chunk)
+    }
+    res.end()
+  } catch (e: any) {
+    if (ctrl.signal.aborted) return
+    const msg = e instanceof AiError ? e.message : 'The AI request failed. Try again.'
+    if (started) { res.end(`\n\n[[error]]${msg}`); return }
+    await refund(req)
+    res.status(e instanceof AiError ? e.status : 502).json({ error: msg, code: 'ai' })
   }
 })
 

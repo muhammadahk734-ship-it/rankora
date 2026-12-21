@@ -8,6 +8,7 @@ import { STATIC, api, type Intent, type KeywordIdea, type KeywordReport } from '
 import { store, useStore } from '../../lib/storage'
 import { Empty, Meter, StatCard, difficultyColor, difficultyLabel } from '../../components/ui'
 import { PageHeader } from './AppLayout'
+import { AiCta } from '../../components/AiCta'
 import { LimitNotice } from '../../components/PlanUI'
 import { usePlan } from '../../lib/plan'
 
@@ -114,6 +115,7 @@ export default function KeywordResearch() {
         </div>
       )}
       {error && <div className="mb-6 rounded-card border border-[#f3c4cc] bg-[#fdf1f3] p-4 text-sm text-bad">{error}</div>}
+      {!loading && data && <AiCta className="mb-6" title={`Write content that ranks for “${data.seed}”`} sub="AI builds a content brief: title ideas, outline, questions to answer and the right length." label="AI content brief" launch={{ tool: 'brief', keyword: data.seed }} />}
 
       {loading && (
         <div className="space-y-3">

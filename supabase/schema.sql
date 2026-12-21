@@ -69,10 +69,14 @@ create trigger profiles_touch before update on public.profiles for each row exec
 create table if not exists public.usage (
   user_id  uuid not null references auth.users (id) on delete cascade,
   day      date not null,
-  feature  text not null check (feature in ('audits', 'keywords', 'pagespeed', 'ranks')),
+  feature  text not null,
   count    integer not null default 0 check (count >= 0),
   primary key (user_id, day, feature)
 );
+
+-- Allowed features (re-running this script updates the list, e.g. after 'ai' was added).
+alter table public.usage drop constraint if exists usage_feature_check;
+alter table public.usage add constraint usage_feature_check check (feature in ('audits', 'keywords', 'pagespeed', 'ranks', 'ai'));
 
 alter table public.usage enable row level security;
 drop policy if exists "Users read own usage" on public.usage;

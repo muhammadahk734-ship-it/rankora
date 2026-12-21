@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { BarChart3, ChevronDown, CreditCard, Target, FileText, Gauge, HelpCircle, LayoutGrid, LogOut, Menu, Search, Sparkles, X } from 'lucide-react'
+import { BarChart3, Bot, ChevronDown, CreditCard, Target, FileText, Gauge, HelpCircle, LayoutGrid, LogOut, Menu, Search, Sparkles, X } from 'lucide-react'
 import { displayName, useAuth } from '../../lib/auth'
 import { usePlan } from '../../lib/plan'
 import { PlanWidget } from '../../components/PlanUI'
@@ -9,6 +9,7 @@ import { Logo } from '../../components/Logo'
 
 const NAV = [
   { to: '/app', label: 'Overview', icon: LayoutGrid, end: true },
+  { to: '/app/ai', label: 'AI Assistant', icon: Bot },
   { to: '/app/audit', label: 'Site Audit', icon: Gauge },
   { to: '/app/keywords', label: 'Keyword Research', icon: Search },
   { to: '/app/rank', label: 'Rank Tracker', icon: Target },

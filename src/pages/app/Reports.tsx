@@ -1,10 +1,14 @@
-import { BarChart3, Copy, Download, FileText, Trash2 } from 'lucide-react'
+import { BarChart3, Bot, ChevronDown, Copy, Download, FileText, Sparkles, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { STATIC } from '../../lib/api'
 import { Link } from 'react-router-dom'
 import { store, useStore } from '../../lib/storage'
 import { Empty, Meter, difficultyColor, scoreColor } from '../../components/ui'
 import { PageHeader } from './AppLayout'
+import Markdown from '../../components/Markdown'
+import { AiCta } from '../../components/AiCta'
+import { downloadText } from '../../lib/ai'
+import type { AiReportRecord } from '../../lib/storage'
 
 const CATS = ['Meta', 'Content', 'Technical', 'Links', 'Social', 'Performance'] as const
 
@@ -12,6 +16,7 @@ export default function Reports() {
   const audits = useStore((s) => s.audits)
   const keywords = useStore((s) => s.keywords)
   const drafts = useStore((s) => s.drafts)
+  const aiReports = useStore((s) => s.aiReports || [])
   const [arm, setArm] = useState(false)
   const [copied, setCopied] = useState(false)
   const exportKw = () => {
@@ -19,15 +24,22 @@ export default function Reports() {
     if (STATIC) { navigator.clipboard.writeText(csv).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500) }).catch(() => {}); return }
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'rankora-saved-keywords.csv'; a.click()
   }
-  const empty = !audits.length && !keywords.length && !drafts.length
+  const empty = !audits.length && !keywords.length && !drafts.length && !aiReports.length
   return (
     <>
-      <PageHeader title="Reports" sub="Everything you've audited, saved and written — stored privately in this browser."
+      <PageHeader title="Reports" sub="Everything you've audited, saved and written, plus AI-written SEO reports you can download and share."
         actions={!empty && <button onClick={() => { if (arm) { store.clearAll(); setArm(false) } else { setArm(true); setTimeout(() => setArm(false), 3000) } }} className="btn btn-quiet btn-sm text-bad"><Trash2 size={14} />{arm ? 'Click again to delete everything' : 'Clear all'}</button>} />
       {empty ? (
         <Empty icon={<BarChart3 />} title="No reports yet" sub="Run an audit, bookmark keywords or save a draft and it will show up here." action={<Link to="/app/audit" className="btn btn-primary btn-sm">Run an audit</Link>} />
       ) : (
         <div className="space-y-5">
+          <AiCta title="Turn this data into a client-ready SEO report" sub="AI writes an executive summary, scorecard, prioritized fixes and a 30-day plan from your audits, keywords and rankings." label="Generate AI report" launch={{ tool: 'report' }} />
+          {aiReports.length > 0 && (
+            <div className="card-line overflow-hidden">
+              <div className="flex items-center gap-2 border-b border-mist px-5 py-4"><Sparkles size={18} className="text-amethyst" /><h3 className="text-[20px]">AI reports <span className="font-sans text-sm text-ash">({aiReports.length})</span></h3></div>
+              <ul>{aiReports.map((r) => <AiReportRow key={r.id} r={r} />)}</ul>
+            </div>
+          )}
           <div className="card-line overflow-hidden">
             <div className="border-b border-mist px-5 py-4"><h3 className="text-[20px]">Audit history <span className="font-sans text-sm text-ash">({audits.length})</span></h3></div>
             <div className="scroll-thin overflow-x-auto">
@@ -88,5 +100,25 @@ export default function Reports() {
         </div>
       )}
     </>
+  )
+}
+
+function AiReportRow({ r }: { r: AiReportRecord }) {
+  const [open, setOpen] = useState(false)
+  const file = `${r.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'rankora-ai-report'}.md`
+  return (
+    <li className="border-b border-mist last:border-0">
+      <div className="flex items-center gap-3 px-5 py-3 text-sm">
+        <span className="grid size-8 shrink-0 place-items-center rounded-card bg-mistv text-amethyst"><Bot size={16} /></span>
+        <button onClick={() => setOpen(!open)} className="min-w-0 flex-1 text-left">
+          <span className="block truncate font-medium text-iris">{r.title}</span>
+          <span className="text-xs text-ash">{new Date(r.at).toLocaleString()} · {r.text.split(/\s+/).length.toLocaleString()} words</span>
+        </button>
+        <button onClick={() => setOpen(!open)} className="btn btn-quiet btn-sm">{open ? 'Hide' : 'View'}<ChevronDown size={14} className={`transition ${open ? 'rotate-180' : ''}`} /></button>
+        <button aria-label="Download report" onClick={() => downloadText(file, r.text)} className="btn btn-quiet btn-sm"><Download size={14} /></button>
+        <button aria-label="Delete report" onClick={() => store.removeAiReport(r.id)} className="text-smoke hover:text-bad"><Trash2 size={15} /></button>
+      </div>
+      {open && <div className="border-t border-mist bg-paper/50 px-5 py-5 md:px-8"><Markdown text={r.text} /></div>}
+    </li>
   )
 }

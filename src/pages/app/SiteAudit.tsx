@@ -6,6 +6,7 @@ import { STATIC, api, type AuditResult, type Category, type Severity } from '../
 import { store, useStore } from '../../lib/storage'
 import { Empty, Meter, ScoreRing, SeverityBadge, SeverityIcon, scoreColor } from '../../components/ui'
 import { PageHeader } from './AppLayout'
+import { AiCta } from '../../components/AiCta'
 import { PageSpeedPanel } from '../../components/PageSpeedPanel'
 import { LimitNotice } from '../../components/PlanUI'
 import { usePlan } from '../../lib/plan'
@@ -287,6 +288,8 @@ export default function SiteAudit() {
         </div>
       )}
       {loading && <Loading />}
+      {!loading && result && <AiCta className="mb-5" title="Fix these issues with AI" sub="Get every problem explained in plain English, with copy-paste fixes and rewritten titles." label="Fix with AI"
+        launch={{ tool: 'fixes', auditId: audits.find((a) => a.result.fetchedAt === result.fetchedAt && a.result.finalUrl === result.finalUrl)?.id }} />}
       {!loading && result && <Results r={result} onRerun={() => run(result.finalUrl)} />}
       {!loading && !result && (
         <div className="grid gap-5 lg:grid-cols-[1.4fr_1fr]">

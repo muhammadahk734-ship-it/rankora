@@ -107,6 +107,22 @@ See everyone live in **Table Editor**: `profiles` (plan, trial end), `usage` (pe
 
 If only the `VITE_` keys are set, accounts work but plans and usage stay in the browser. Supabase's built-in email sender is rate-limited; for many users, connect your own SMTP under Authentication → Emails.
 
+## AI Assistant (free, Google Gemini)
+The **AI Assistant** (`/app/ai`) is an SEO strategist that reads the user's latest audit, saved keywords and rankings:
+- **Full SEO report**: executive summary, scorecard, prioritized fixes and a 30-day plan, ready to send to a client.
+- **Fix my page**: every audit issue explained, with copy-paste fixes. Also opens from **Fix with AI** on Site Audit.
+- **Content brief**: titles, outline, questions and word count for a keyword. Also opens from Keyword Research.
+- **Titles & meta**: title and meta description options for a draft. Also opens from Content Optimizer.
+- **Chat**: ask anything about SEO; answers stream in live. Any answer can be copied, downloaded (.md) or saved to **Reports**.
+
+Setup:
+1. Go to **aistudio.google.com** → **Get API key** → **Create API key** (free, no card).
+2. In Vercel → Settings → Environment Variables add `GEMINI_API_KEY`, then **Redeploy**.
+3. `/api/health` should show `"ai":true`.
+4. If your database was set up before AI was added, run [`supabase/updates/2026-12-add-ai.sql`](supabase/updates/2026-12-add-ai.sql) in the Supabase SQL Editor (or re-run `supabase/schema.sql`).
+
+Daily AI requests: Starter 5, Pro 150, Agency 600 (counted in the database). The key stays on the server. On the free Gemini tier Google may use prompts to improve its products and limits requests per minute; when the quota is reached users see "The AI is busy right now". `GEMINI_MODEL` picks another model.
+
 ## PageSpeed API key (free)
 1. Open Google Cloud Console → create a project → APIs & Services → Library → enable **PageSpeed Insights API**.
 2. APIs & Services → Credentials → **Create credentials → API key**.

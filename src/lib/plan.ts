@@ -12,7 +12,7 @@ const DAY = 86_400_000
  * Either way the day resets at midnight UTC. */
 
 type Usage = { day: string } & Record<Feature, number>
-const blank = (): Usage => ({ day: usageDay(), audits: 0, keywords: 0, pagespeed: 0, ranks: 0 })
+const blank = (): Usage => ({ day: usageDay(), audits: 0, keywords: 0, pagespeed: 0, ranks: 0, ai: 0 })
 const subs = new Set<() => void>()
 const cache = new Map<string, Usage>()
 const emit = () => subs.forEach((s) => s())
