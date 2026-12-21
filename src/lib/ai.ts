@@ -22,7 +22,8 @@ export async function streamAi(
   if (!r.ok || !r.body) {
     let d: any = null
     try { d = await r.json() } catch { /* not json */ }
-    throw new ApiError(d?.error || `AI request failed (${r.status})`, d?.code, d?.feature)
+    const fallback = r.status === 504 ? 'The AI took too long to answer. Try again, or ask for something shorter.' : `AI request failed (${r.status})`
+    throw new ApiError(d?.error || fallback, d?.code, d?.feature)
   }
   const reader = r.body.getReader()
   const dec = new TextDecoder()

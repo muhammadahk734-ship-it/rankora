@@ -108,62 +108,106 @@ function friendly(status: number, body: string): AiError {
   return new AiError(`The AI service returned an error (${status}). Try again in a moment.`)
 }
 
-/** Streams the answer as plain-text chunks. Tries each model until one exists. */
+/** Everything must finish inside the host's function limit (Vercel: 60 s). */
+const TOTAL_MS = Number(process.env.AI_TIME_LIMIT_MS) || 52_000
+const FIRST_TOKEN_MS = 20_000
+
+function timeoutSignal(parent: AbortSignal | undefined, ms: number) {
+  const ctrl = new AbortController()
+  const t = setTimeout(() => ctrl.abort(new Error('timeout')), Math.max(1, ms))
+  const onAbort = () => ctrl.abort(parent?.reason)
+  parent?.addEventListener('abort', onAbort, { once: true })
+  return { signal: ctrl.signal, done: () => { clearTimeout(t); parent?.removeEventListener('abort', onAbort) } }
+}
+
+/** Streams the answer as plain-text chunks. Retries busy models and falls back to faster ones,
+ *  always finishing before the function time limit. */
 export async function* streamAi(r: AiRequest, signal?: AbortSignal): AsyncGenerator<string> {
   const key = process.env.GEMINI_API_KEY
   if (!key) throw new AiError('AI isn’t set up yet: add GEMINI_API_KEY to the server.', 503)
-  const payload = JSON.stringify(buildRequest(r))
-  // Free-tier models are often briefly overloaded (503) or rate-limited (429, counted per model):
-  // retry an overloaded model once, then move on to the next model.
-  let res: Response | null = null
+  const started = Date.now()
+  const left = () => TOTAL_MS - (Date.now() - started)
+  const base = buildRequest(r)
   let lastStatus = 0, lastBody = ''
-  const deadline = Date.now() + 25_000
-  outer: for (const model of MODELS()) {
-    for (let attempt = 0; attempt < 2; attempt++) {
-      if (Date.now() > deadline) break outer
+  let slow = false
+
+  for (const model of MODELS()) {
+    let thinkingOff = true   // answer directly (much faster); dropped if a model refuses the setting
+    for (let attempt = 0; attempt < 3; attempt++) {
+      if (left() < 6_000) break
+      const body = thinkingOff ? { ...base, generationConfig: { ...base.generationConfig, thinkingConfig: { thinkingBudget: 0 } } } : base
+      const t = timeoutSignal(signal, Math.min(FIRST_TOKEN_MS, left() - 2_000))
+      let res: Response
       try {
         res = await fetch(`${API}/${encodeURIComponent(model)}:streamGenerateContent?alt=sse`, {
-          method: 'POST', signal, body: payload,
+          method: 'POST', signal: t.signal, body: JSON.stringify(body),
           headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
         })
       } catch (e: any) {
-        if (e?.name === 'AbortError') throw e
-        res = null; lastStatus = 502
+        t.done()
+        if (signal?.aborted) throw e
+        if (t.signal.aborted) { slow = true; break } // too slow to start: try a faster model
+        lastStatus = 502
         continue
       }
-      if (res.ok && res.body) break outer
-      lastStatus = res.status
-      lastBody = await res.text().catch(() => '')
-      if (res.status === 500 || res.status === 503 || res.status === 504) { if (attempt === 0) await new Promise((r) => setTimeout(r, 800)); continue }
-      if (res.status === 404 || res.status === 429) continue outer
-      break outer // 400/403 etc.: the same error would repeat on every model
-    }
-  }
-  if (lastStatus === 502 && !res) throw new AiError('Couldn’t reach the AI service. Try again in a moment.')
-  if (!res || !res.ok || !res.body) throw friendly(lastStatus || 502, lastBody)
+      if (!res.ok || !res.body) {
+        t.done()
+        lastStatus = res.status
+        lastBody = await res.text().catch(() => '')
+        if (res.status === 400 && thinkingOff && /thinking/i.test(lastBody)) { thinkingOff = false; attempt--; continue }
+        if (res.status === 500 || res.status === 503 || res.status === 504) { if (attempt === 0) await new Promise((ok) => setTimeout(ok, 800)); else break; continue }
+        if (res.status === 404 || res.status === 429) break
+        throw friendly(res.status, lastBody) // 400/403: the same error would repeat on every model
+      }
 
-  const reader = res.body.getReader()
-  const dec = new TextDecoder()
-  let buf = ''
-  let any = false
-  let blocked = ''
-  for (;;) {
-    const { value, done } = await reader.read()
-    if (done) break
-    buf += dec.decode(value, { stream: true })
-    let i: number
-    while ((i = buf.indexOf('\n')) >= 0) {
-      const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1)
-      if (!line.startsWith('data:')) continue
+      // Read the stream. No text before the first-token timer fires → abandon this model.
+      const reader = res.body.getReader()
+      const dec = new TextDecoder()
+      let buf = '', any = false, blocked = ''
+      let firstTimer = true
       try {
-        const j = JSON.parse(line.slice(5))
-        if (j.promptFeedback?.blockReason) blocked = j.promptFeedback.blockReason
-        const c = j.candidates?.[0]
-        if (c?.finishReason === 'SAFETY') blocked = 'SAFETY'
-        const text = (c?.content?.parts || []).map((p: any) => (p.thought ? '' : p.text || '')).join('')
-        if (text) { any = true; yield text }
-      } catch { /* partial or keep-alive line */ }
+        for (;;) {
+          const budget = any ? left() - 1_500 : Math.min(FIRST_TOKEN_MS, left() - 2_000)
+          let timer: ReturnType<typeof setTimeout> | undefined
+          const step = await Promise.race([
+            reader.read(),
+            new Promise<'late'>((ok) => { timer = setTimeout(() => ok('late'), Math.max(1, budget)) }),
+          ])
+          clearTimeout(timer)
+          if (step === 'late') {
+            reader.cancel().catch(() => {})
+            if (!any) { slow = true; break }
+            yield '\n\n_(The answer was shortened to fit the time limit. Ask me to continue.)_'
+            return
+          }
+          if (step.done) break
+          if (firstTimer) { firstTimer = false; t.done() }
+          buf += dec.decode(step.value, { stream: true })
+          let i: number
+          while ((i = buf.indexOf('\n')) >= 0) {
+            const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1)
+            if (!line.startsWith('data:')) continue
+            try {
+              const j = JSON.parse(line.slice(5))
+              if (j.promptFeedback?.blockReason) blocked = j.promptFeedback.blockReason
+              const c = j.candidates?.[0]
+              if (c?.finishReason === 'SAFETY') blocked = 'SAFETY'
+              const text = (c?.content?.parts || []).map((p: any) => (p.thought ? '' : p.text || '')).join('')
+              if (text) { any = true; yield text }
+            } catch { /* partial or keep-alive line */ }
+          }
+        }
+      } catch (e: any) {
+        if (signal?.aborted) throw e
+        if (any) throw new AiError('The AI connection dropped mid-answer. Try again.')
+        slow = slow || t.signal.aborted
+      } finally { t.done() }
+      if (any) return
+      if (blocked) throw new AiError('The AI declined to answer that. Try rephrasing your question.')
+      break // empty or too slow: next model
     }
   }
-  if (!any) throw new AiError(blocked ? 'The AI declined to answer that. Try rephrasing your question.' : 'The AI returned an empty answer. Try again.')
+  if (slow) throw new AiError('Google’s AI is responding slowly right now. Please try again in a minute.', 503)
+  if (lastStatus === 502 || !lastStatus) throw new AiError('Couldn’t reach the AI service. Try again in a moment.')
+  throw friendly(lastStatus, lastBody)
 }

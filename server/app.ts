@@ -29,7 +29,7 @@ app.use('/api', (req, res, next) => {
 
 app.get('/api/health', async (_req, res) => {
   const check = DB_ENABLED ? await checkDb().catch((e) => ({ ok: false, problem: String(e?.message || e) })) : null
-  res.json({ ok: true, version: '1.3.3', pagespeedKey: Boolean(process.env.PAGESPEED_API_KEY), rankSource: process.env.SERPER_API_KEY ? 'google' : 'duckduckgo', db: DB_ENABLED, dbReady: check ? check.ok : false, ...(check && !check.ok ? { dbProblem: check.problem } : {}), ai: AI_ENABLED() })
+  res.json({ ok: true, version: '1.3.4', pagespeedKey: Boolean(process.env.PAGESPEED_API_KEY), rankSource: process.env.SERPER_API_KEY ? 'google' : 'duckduckgo', db: DB_ENABLED, dbReady: check ? check.ok : false, ...(check && !check.ok ? { dbProblem: check.problem } : {}), ai: AI_ENABLED() })
 })
 
 app.post('/api/audit', (req, res, next) => (String(req.body?.url || '') ? next() : res.status(400).json({ error: 'Enter a URL to audit' })), meter('audits'), async (req, res) => {
