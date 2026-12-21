@@ -71,3 +71,7 @@
 .animate-floaty { animation: floaty 6s ease-in-out infinite; }
 .skeleton { background: linear-gradient(90deg, #f1f0f6 0, #e7e4f2 40px, #f1f0f6 80px); background-size: 800px; animation: shimmer 1.3s infinite linear; border-radius: 8px; }
 .animate-marquee { animation: marquee 40s linear infinite; }
+
+/* Integrations orbit: the glowing core */
+@keyframes core-pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(125,67,255,.35), 0 20px 60px -10px rgba(62,0,121,.55) } 50% { box-shadow: 0 0 0 18px rgba(125,67,255,0), 0 20px 60px -10px rgba(62,0,121,.55) } }
+.core-pulse { animation: core-pulse 3s ease-in-out infinite; }

@@ -6,6 +6,7 @@ import {
 import { lazy, Suspense, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { DashboardMock } from '../../components/DashboardMock'
+import { IntegrationCards, IntegrationsOrbit } from '../../components/Integrations'
 import { Footer, Navbar } from '../../components/SiteChrome'
 import { Meter, Reveal, ScoreRing, SectionHeading, SeverityIcon } from '../../components/ui'
 import { CountUp, Magnetic, ScrollProgress, Spotlight, WordReveal, useNearView } from '../../components/motion'
@@ -156,6 +157,29 @@ const FEATURES = [
   { i: LineChart, t: 'Reports & History', d: 'Every audit is saved with category scores so you can track progress and share results.', to: '/app/reports' },
   { i: ShieldCheck, t: 'Technical Health', d: 'HTTPS, robots.txt, sitemap, canonical, structured data and indexability — checked automatically.', to: '/app/audit' },
 ]
+
+function Integrations() {
+  return (
+    <section id="integrations" className="wash-section relative overflow-hidden py-24">
+      <div className="container-page">
+        <div className="grid items-center gap-10 lg:grid-cols-[1fr_1.15fr]">
+          <Reveal>
+            <SectionHeading center={false} tag="Connected" title={<>Powered by the data <span className="text-beam">search runs on</span></>}
+              sub="Rankora plugs straight into Google’s own speed, search and AI services, plus trusted open standards, so every score comes from real data, not guesses." />
+            <div className="mt-7 flex flex-wrap gap-6 text-sm text-slate">
+              <span><b className="block font-display text-[28px] text-iris">10</b>connected services</span>
+              <span><b className="block font-display text-[28px] text-iris">7</b>work out of the box</span>
+              <span><b className="block font-display text-[28px] text-iris">4</b>Google services</span>
+            </div>
+          </Reveal>
+          <IntegrationsOrbit />
+        </div>
+        <div className="mt-10"><IntegrationCards /></div>
+        <p className="mt-4 text-center text-xs text-ash">Product names are trademarks of their owners. Rankora uses their public services and isn’t affiliated with or endorsed by them.</p>
+      </div>
+    </section>
+  )
+}
 
 function Features() {
   return (
@@ -450,6 +474,7 @@ export default function Home() {
         <Hero />
         <ProductShot />
         <Audience />
+        <Integrations />
         <Features />
         <RankCity />
         <Tools />
