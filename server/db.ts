@@ -48,8 +48,8 @@ let dbCheck: { at: number; ok: boolean; problem?: string } | null = null
 export async function checkDb() {
   if (!admin) return { ok: false, problem: 'not configured' }
   if (dbCheck && Date.now() - dbCheck.at < 30_000) return dbCheck
-  const { error } = await admin.from('profiles').select('id', { head: true, count: 'exact' }).limit(1)
-  dbCheck = { at: Date.now(), ok: !error, problem: error ? dbProblem(error) : undefined }
+  const { error, status } = await admin.from('profiles').select('id').limit(1)
+  dbCheck = { at: Date.now(), ok: !error, problem: error ? dbProblem({ ...error, code: error.code || String(status) }) : undefined }
   return dbCheck
 }
 
