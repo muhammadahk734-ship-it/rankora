@@ -1,8 +1,10 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { useSyncExternalStore } from 'react'
+import { SUPABASE_PUBLIC_URL, SUPABASE_PUBLISHABLE_KEY } from '../../server/supabase-public'
 
-const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
-const key = (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY) as string | undefined
+const envUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined
+const url = envUrl === 'off' ? undefined : envUrl || SUPABASE_PUBLIC_URL
+const key = (import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY || SUPABASE_PUBLISHABLE_KEY) as string | undefined
 const STATIC = import.meta.env.VITE_STATIC === '1'
 
 /** Real accounts when Supabase keys are set at build time (not in the static preview). */

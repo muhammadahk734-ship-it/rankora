@@ -1,12 +1,14 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { NextFunction, Request, Response } from 'express'
 import { PLANS, effectivePlan, type Billing, type Feature, type PlanId } from './plans.js'
+import { SUPABASE_PUBLIC_URL } from './supabase-public.js'
 
 /**
  * Server-side Supabase access (service role). When configured, every metered API call must come from a
  * signed-in user, and usage is counted in the database, so limits can't be bypassed from the browser.
  */
-const url = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL
+const envUrl = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL
+const url = envUrl === 'off' ? undefined : envUrl || SUPABASE_PUBLIC_URL
 const secret = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY
 
 export const DB_ENABLED = Boolean(url && secret)

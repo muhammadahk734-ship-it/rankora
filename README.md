@@ -99,6 +99,8 @@ With Supabase connected, Rankora stores **users, 3-day trials, plans, daily usag
    | `SUPABASE_SECRET_KEY` | secret / service_role key | **server only — never expose it** (`SUPABASE_SERVICE_ROLE_KEY` also works) |
 
 6. Open `/api/health`: it should show `"db":true`.
+
+This repo already points at Rankora's Supabase project: the Project URL and publishable key (both public by design) are in [`server/supabase-public.ts`](server/supabase-public.ts), so the only variable the live site needs is **`SUPABASE_SECRET_KEY`**. Env vars override the built-in values; `VITE_SUPABASE_URL=off` switches back to browser-only demo accounts.
 7. Optional Google button: enable Google under **Authentication → Providers**, then add `VITE_SUPABASE_GOOGLE=1` and redeploy.
 
 See everyone live in **Table Editor**: `profiles` (plan, trial end), `usage` (per user, per day, per tool), `invoices`, `workspaces`. To give someone Pro by hand, edit their `plan` in `profiles`; their open app updates immediately. Usage resets at midnight UTC.
